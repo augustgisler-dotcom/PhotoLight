@@ -18,6 +18,8 @@ use lightcraft_ui_egui::{LightcraftApp, Services};
 struct PhotoLightHost {
     app: LightcraftApp,
     accepts_drops: bool,
+    hover_attached: bool,
+    safe_area_hooked: bool,
 }
 
 /// A file iPadOS dropped on the app, in the form egui's own drops take.
@@ -43,19 +45,28 @@ fn services() -> Services {
     }
 }
 
+/// `value` on the control's steps and inside its range.
+fn on_steps(spec: &lightcraft_develop::ControlSpec, value: f64) -> f64 {
+    let stepped = if spec.step.is_finite() && spec.step > 0.0 { (value / spec.step).round() * spec.step } else { value };
+    // Drop the float noise a step's multiple carries.
+    spec.clamp((stepped * 1e6).round() / 1e6)
+}
+
 impl eframe::App for PhotoLightHost {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         for event in native::take_slider_events() {
             let Some(spec) = lightcraft_develop::controls::find(&event.id) else { continue };
+            // The native slider reports a place along the painted track; the control's value there, on its steps.
+            let value = on_steps(spec, spec.value_at(event.value));
             match event.phase {
                 0 => {
                     let _ = self.app.run("develop.beginInteraction", serde_json::json!({"label": spec.label}));
                 }
                 1 => {
-                    let _ = self.app.run("develop.set", serde_json::json!({"control": event.id, "value": event.value}));
+                    let _ = self.app.run("develop.set", serde_json::json!({"control": event.id, "value": value}));
                 }
                 2 => {
-                    let _ = self.app.run("develop.set", serde_json::json!({"control": event.id, "value": event.value}));
+                    let _ = self.app.run("develop.set", serde_json::json!({"control": event.id, "value": value}));
                     let _ = self.app.run("develop.endInteraction", serde_json::json!({}));
                 }
                 3 => {
@@ -69,6 +80,23 @@ impl eframe::App for PhotoLightHost {
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         raw.dropped_files.extend(native::take_dropped().into_iter().map(|path| Arc::new(Dropped(path)) as egui::DroppedFileHandle));
+        // The window's own safe area is hidden from winit (see `native::hook_safe_area`): egui gets the real one.
+        if self.safe_area_hooked
+            && let Some(insets) = native::safe_area()
+        {
+            raw.safe_area_insets = Some(egui::SafeAreaInsets(insets));
+        }
+        // A hovering Apple Pencil moves the pointer as a mouse would. Touches and the pen's contact come first.
+        let touching = ctx.input(|input| input.pointer.any_down())
+            || raw.events.iter().any(|event| matches!(event, egui::Event::PointerButton { .. } | egui::Event::Touch { .. }));
+        match native::take_hover() {
+            Some(Some((x, y))) if !touching => {
+                let zoom = ctx.zoom_factor();
+                raw.events.push(egui::Event::PointerMoved(egui::pos2(x / zoom, y / zoom)));
+            }
+            Some(None) if !touching => raw.events.push(egui::Event::PointerGone),
+            _ => {}
+        }
         self.app.raw_input_hook(ctx, raw);
     }
 
@@ -81,9 +109,15 @@ impl eframe::App for PhotoLightHost {
         let mut safe_ui = ui.new_child(egui::UiBuilder::new().max_rect(safe_area));
         self.app.ui(&mut safe_ui);
         let native_sliders = lightcraft_ui_egui::widgets::take_native_sliders(ui.ctx());
-        native::sync_sliders(&native_sliders);
+        native::sync_sliders(&native_sliders, ui.ctx().zoom_factor());
         if !self.accepts_drops {
             self.accepts_drops = native::attach_drop();
+        }
+        if !self.hover_attached {
+            self.hover_attached = native::attach_hover();
+        }
+        if !self.safe_area_hooked {
+            self.safe_area_hooked = native::hook_safe_area();
         }
     }
 
@@ -117,16 +151,14 @@ pub extern "C" fn start_winit_app() {
                 window.set_prefers_status_bar_hidden(true);
                 // Give the app's controls priority at the top and bottom edges.
                 // iPadOS still allows its system gestures after the follow-up gesture.
-                window.set_preferred_screen_edges_deferring_system_gestures(
-                    ScreenEdge::TOP | ScreenEdge::BOTTOM,
-                );
+                window.set_preferred_screen_edges_deferring_system_gestures(ScreenEdge::TOP | ScreenEdge::BOTTOM);
             }
             native::set_context(cc.egui_ctx.clone());
             let (session, problem) = library::open();
             let mut app = LightcraftApp::new(session, services());
             app.library_problem = problem;
             app.try_install_framework(&cc.egui_ctx)?;
-            Ok(Box::new(PhotoLightHost { app, accepts_drops: false }))
+            Ok(Box::new(PhotoLightHost { app, accepts_drops: false, hover_attached: false, safe_area_hooked: false }))
         }),
     );
 

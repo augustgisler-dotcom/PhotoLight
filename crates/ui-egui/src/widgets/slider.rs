@@ -199,6 +199,26 @@ fn field_named(ui: &mut Ui, row: &Row<'_>, spoken: Option<&str>) -> Shown {
     Shown { out, track }
 }
 
+/// Whether the whole of a track, and the thumb's reach above and below it, shows in this panel with nothing laid
+/// over it. The UIKit slider sits above the whole window, so it must not be there when egui's would not be.
+fn native_reachable(ctx: &egui::Context, ui: &Ui, span: Rect, track_y: f32) -> bool {
+    const REACH: f32 = 12.0;
+    let clip = ui.clip_rect();
+    if span.left() - REACH < clip.left() - 0.5
+        || span.right() + REACH > clip.right() + 0.5
+        || track_y - REACH < clip.top()
+        || track_y + REACH > clip.bottom()
+    {
+        return false;
+    }
+    let ours = ui.layer_id();
+    // the layers egui knew last frame: a menu, a popup or a dialog over the track, at its ends or its middle
+    (0..=4).all(|step| {
+        let x = span.left() + span.width() * step as f32 / 4.0;
+        ctx.layer_id_at(egui::pos2(x, track_y)).is_none_or(|layer| layer == ours || layer.order == egui::Order::Tooltip)
+    })
+}
+
 /// Names the row's real parts for automation, says how to reset it, keeps the shortcut gate's slider focus and
 /// gives the value field back after a typed edit ends. Returns the track's id.
 fn publish(
@@ -310,9 +330,10 @@ fn publish(
                     min: spec.min,
                     max: spec.max,
                     value: row.value,
-                    rect: target.intersect(ui.clip_rect()),
+                    rect: target,
                     track_y,
-                    enabled: row.enabled && ui.is_enabled(),
+                    // not while a menu or dialog covers the track, or the panel has scrolled it half out
+                    enabled: row.enabled && ui.is_enabled() && native_reachable(ctx, ui, target, track_y),
                 },
             );
         }

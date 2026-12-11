@@ -31,18 +31,10 @@ private func photoLightKeyWindow() -> UIWindow? {
         .first { $0.isKeyWindow }
 }
 
+/// A clear thumb of the size the frame maths below assumes. egui paints the visible thumb at the
+/// value it is given, so the two can never be seen apart; UIKit only tracks the touch.
 private func photoLightThumbImage() -> UIImage {
-    let size = CGSize(width: 24, height: 24)
-    return UIGraphicsImageRenderer(size: size).image { context in
-        let rect = CGRect(x: 1, y: 1, width: 22, height: 22)
-        context.cgContext.setShadow(offset: CGSize(width: 0, height: 1), blur: 2, color: UIColor.black.withAlphaComponent(0.65).cgColor)
-        UIColor.white.setFill()
-        context.cgContext.fillEllipse(in: rect)
-        context.cgContext.setShadow(offset: .zero, blur: 0)
-        UIColor(white: 0.22, alpha: 1).setStroke()
-        context.cgContext.setLineWidth(1.5)
-        context.cgContext.strokeEllipse(in: rect.insetBy(dx: 0.5, dy: 0.5))
-    }
+    UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { _ in }
 }
 
 /// Start a synchronization pass. Controls not seen by the end of the pass are hidden.
@@ -51,7 +43,9 @@ public func photoLightBeginNativeSliderFrame() {
     photoLightSeenSliders.removeAll(keepingCapacity: true)
 }
 
-/// UIKit owns touch tracking for each visible slider; egui still paints its track and value.
+/// UIKit owns touch tracking for each visible slider; egui still paints its track, thumb and value.
+/// `minimum`, `maximum` and `value` are positions along the painted track (0 to 1), so a track with
+/// a curved scale (Kelvin) moves with the finger; Rust maps them back to values.
 @_cdecl("photolight_sync_native_slider")
 public func photoLightSyncNativeSlider(
     _ id: UnsafePointer<CChar>,
@@ -125,5 +119,91 @@ public func photoLightFinishNativeSliderFrame() {
             photoLightSliderTargets[id]?.cancelled(slider)
         }
         slider.isHidden = true
+    }
+}
+
+// MARK: - Apple Pencil hover
+
+@_silgen_name("photolight_hover")
+private func photolightHover(_ x: Float, _ y: Float, _ phase: UInt32)
+
+private final class PhotoLightHoverTarget: NSObject, UIGestureRecognizerDelegate {
+    @objc func hovered(_ recognizer: UIHoverGestureRecognizer) {
+        switch recognizer.state {
+        case .began, .changed:
+            let point = recognizer.location(in: recognizer.view)
+            photolightHover(Float(point.x), Float(point.y), 1)
+        default:
+            photolightHover(0, 0, 0)
+        }
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+}
+
+private var photoLightHoverTarget: PhotoLightHoverTarget?
+
+/// Report Apple Pencil (and pointer) hover over the whole window as pointer movement.
+/// Attached to the window, not the winit view, so it also covers the slider controls above it.
+@_cdecl("photolight_attach_hover")
+public func photoLightAttachHover() -> Bool {
+    if photoLightHoverTarget != nil { return true }
+    guard let window = photoLightKeyWindow() else { return false }
+    let target = PhotoLightHoverTarget()
+    let recognizer = UIHoverGestureRecognizer(target: target, action: #selector(PhotoLightHoverTarget.hovered(_:)))
+    recognizer.delegate = target
+    recognizer.cancelsTouchesInView = false
+    window.addGestureRecognizer(recognizer)
+    photoLightHoverTarget = target
+    return true
+}
+
+// MARK: - Safe area
+
+private typealias PhotoLightInsetsGetter = @convention(c) (AnyObject, Selector) -> UIEdgeInsets
+private var photoLightOriginalInsets: PhotoLightInsetsGetter?
+
+/// winit sizes the drawable to the safe area but lays egui out over the whole window, so the picture is
+/// stretched over the screen and drifts away from where touches land (and from the UIKit controls
+/// above it). Report no safe area to winit, so drawable, layout and touches all use the whole window,
+/// and hand the real insets to egui, which keeps the app clear of the home indicator itself.
+@_cdecl("photolight_install_safe_area_hook")
+public func photoLightInstallSafeAreaHook() -> Bool {
+    if photoLightOriginalInsets != nil { return true }
+    guard let window = photoLightKeyWindow(),
+          let windowClass = object_getClass(window),
+          String(cString: class_getName(windowClass)) != "UIWindow" else { return false }
+    let selector = #selector(getter: UIView.safeAreaInsets)
+    guard let original = class_getMethodImplementation(windowClass, selector) else { return false }
+    let block: @convention(block) (AnyObject) -> UIEdgeInsets = { _ in .zero }
+    let replacement = imp_implementationWithBlock(block as Any)
+    guard class_addMethod(windowClass, selector, replacement, "{UIEdgeInsets=dddd}@:") else { return false }
+    photoLightOriginalInsets = unsafeBitCast(original, to: PhotoLightInsetsGetter.self)
+    // Make winit measure again, so its next resize event configures the full-size drawable.
+    window.setNeedsLayout()
+    window.rootViewController?.view.setNeedsLayout()
+    return true
+}
+
+/// The window's real safe-area inset on one edge: 0 top, 1 left, 2 bottom, 3 right.
+@_cdecl("photolight_safe_area_inset")
+public func photoLightSafeAreaInset(_ edge: Int32) -> Float {
+    guard let window = photoLightKeyWindow() else { return 0 }
+    let insets: UIEdgeInsets
+    if let original = photoLightOriginalInsets {
+        insets = original(window, #selector(getter: UIView.safeAreaInsets))
+    } else {
+        insets = window.safeAreaInsets
+    }
+    switch edge {
+    case 0: return Float(insets.top)
+    case 1: return Float(insets.left)
+    case 2: return Float(insets.bottom)
+    default: return Float(insets.right)
     }
 }
