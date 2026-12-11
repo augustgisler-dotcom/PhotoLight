@@ -36,6 +36,8 @@ mod swift {
 
     unsafe extern "C" {
         pub safe fn photolight_present_picker();
+        pub fn photolight_get_seen_version(buffer: *mut c_char, capacity: usize) -> usize;
+        pub fn photolight_set_seen_version(version: *const c_char);
         pub safe fn photolight_attach_drop() -> bool;
         /// `path` must be a NUL-terminated string.
         pub fn photolight_save_to_photos(path: *const c_char) -> i32;
@@ -56,6 +58,32 @@ mod swift {
         pub safe fn photolight_install_safe_area_hook() -> bool;
         pub safe fn photolight_safe_area_inset(edge: i32) -> f32;
     }
+}
+
+/// The startup-tour version persisted by the iOS host in UserDefaults.
+pub fn seen_version() -> Option<String> {
+    #[cfg(target_os = "ios")]
+    {
+        let mut buffer = [0 as c_char; 128];
+        // SAFETY: Swift writes at most `capacity - 1` bytes and always NUL-terminates.
+        let length = unsafe { swift::photolight_get_seen_version(buffer.as_mut_ptr(), buffer.len()) };
+        if length == 0 || length >= buffer.len() { return None; }
+        // SAFETY: the Swift function guarantees a NUL-terminated buffer.
+        return Some(unsafe { CStr::from_ptr(buffer.as_ptr()) }.to_string_lossy().into_owned());
+    }
+    #[cfg(not(target_os = "ios"))]
+    None
+}
+
+/// Persist the version after the startup dialog has actually been presented.
+pub fn set_seen_version(version: &str) {
+    #[cfg(target_os = "ios")]
+    if let Ok(version) = std::ffi::CString::new(version) {
+        // SAFETY: the string is NUL-terminated and remains alive for the call.
+        unsafe { swift::photolight_set_seen_version(version.as_ptr()) };
+    }
+    #[cfg(not(target_os = "ios"))]
+    let _ = version;
 }
 
 pub fn set_context(context: egui::Context) {
