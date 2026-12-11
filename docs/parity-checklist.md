@@ -581,7 +581,7 @@ visible menu bar yet: the menu model is only exposed through the control channel
 | MENU-PHOTO-CAPTURETIME | Edit capture time… | P1 | ✅ | `cmd:dialog.captureTime` | |
 | MENU-PHOTO-REMOVEGPS | Remove GPS Coordinates [Classic] | P2 | ✅ | `cmd:photo.removeGps` | clears the selected photos' GPS position, one undo step; also on a map pin's right-click menu (LRC-MAP-GEOTAG) |
 | MENU-PHOTO-COVER | Set as album cover | P2 | ✅ | `cmd:album.setCover` | |
-| MENU-PHOTO-DELETE | Delete N photos… | P0 | ✅ | `cmd:photo.delete`, `cmd:photo.deleteRejected` | asks first (Settings ▸ General, on by default, #1239); static label; Photo ▸ Delete Rejected Photos selects the photos in view flagged reject and deletes them the same way |
+| MENU-PHOTO-DELETE | Delete N photos… | P0 | ✅ | `cmd:photo.delete` | asks first (Settings ▸ General, on by default, #1239); static label |
 | MENU-PHOTO-MOVETOCLOUD | Move/copy to cloud | OOS | 🚫 | | |
 | MENU-WINDOW-MINIMIZE | Minimize / zoom | P1 | ✅ | `apps/lightcraft/src/native_menu.rs` | the system's Minimize (⌘M) and Zoom items at the top of Window |
 | MENU-WINDOW-PANELS | Panel switches | P0 | ✅ | `cmd:panel.edit`, `cmd:panel.crop`, `cmd:panel.remove`, `cmd:panel.masking`, `cmd:panel.presets`, `cmd:panel.versions` | |

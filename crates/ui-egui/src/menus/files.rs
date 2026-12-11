@@ -40,19 +40,6 @@ pub fn confirm_delete(app: &mut LightcraftApp) -> bool {
     true
 }
 
-/// Photo ▸ Delete Rejected Photos: select the photos in view flagged reject and delete them as any selection is
-/// deleted: asked first when Settings ▸ General confirms deletions, then one undo step into Recently Deleted.
-pub fn delete_rejected(app: &mut LightcraftApp) -> Result<Value, String> {
-    let selected = app.run("library.selectBy", json!({"flag": "reject"}))?["selected"].as_u64().unwrap_or(0);
-    if selected == 0 {
-        return Ok(json!({"changed": 0}));
-    }
-    if confirm_delete(app) {
-        return Ok(json!({"selected": selected, "confirming": true}));
-    }
-    app.run("photo.delete", json!({}))
-}
-
 /// Platform-appropriate label for revealing a file in the system file manager.
 pub fn reveal_label() -> &'static str {
     if cfg!(target_os = "macos") {

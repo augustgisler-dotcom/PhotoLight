@@ -282,7 +282,6 @@ const LAYOUT: &[(&str, &[&str])] = &[
             "---",
             "album.removePhotos",
             "photo.delete",
-            "photo.deleteRejected",
             "photo.restore",
             "photo.deletePermanently",
             "library.emptyRecentlyDeleted",
@@ -444,8 +443,6 @@ fn host_supports(app: &LightcraftApp, id: &str) -> bool {
         "file.restoreLibrary" => app.services.restore_library.is_some(),
         "photo.restore" | "photo.deletePermanently" => selection_deleted(app),
         "photo.delete" => !selection_deleted(app),
-        // the trash holds deleted photos already
-        "photo.deleteRejected" => app.session.source != lightcraft_engine::LibrarySource::RecentlyDeleted,
         // only in an album that holds its photos (not a smart one)
         "album.removePhotos" => in_normal_album(app) && !selection_deleted(app),
         // only where the trash is on screen
