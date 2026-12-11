@@ -55,6 +55,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.augustgisler.photolight
         PRODUCT_NAME: PhotoLight
+        # The build number; the workflow sets it to the run number so SideStore sees newer builds as updates.
+        CURRENT_PROJECT_VERSION: "1"
         # Not an `info:` block: XcodeGen would overwrite the checked-in plist.
         INFOPLIST_FILE: PhotoLight/Info.plist
         GENERATE_INFOPLIST_FILE: NO
