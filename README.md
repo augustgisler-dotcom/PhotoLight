@@ -72,26 +72,27 @@ Hovering the Apple Pencil over the screen highlights what it is over, like a mou
 PhotoLight is not on the App Store. Every push to the `ios-port` branch builds an **unsigned** `.ipa` on GitHub Actions,
 and you sign and install it yourself with a sideloading tool such as [SideStore](https://sidestore.io).
 
-1. Open the [iOS build workflow](https://github.com/augustgisler-dotcom/PhotoLight/actions/workflows/ios-port.yml) and
-   pick the latest successful run.
-2. Download the **PhotoLight-unsigned-ipa** artifact and unzip it. Artifacts are kept for 14 days; rerun the workflow
-   (**Run workflow**) if it has expired.
-**From a SideStore source.** Once a release has been published, you can add this source in SideStore (Sources, then +)
+**From a SideStore source.** Once a release has been published, add this source in SideStore (Sources, then +)
 and install and update PhotoLight from its Browse tab:
 
 ```
 https://raw.githubusercontent.com/augustgisler-dotcom/photolight/ios-port/source.json
 ```
 
-Or install by hand:
+**By hand.**
 
+1. Open the [iOS build workflow](https://github.com/augustgisler-dotcom/PhotoLight/actions/workflows/ios-port.yml) and
+   pick the latest successful run.
+2. Download the **PhotoLight-unsigned-ipa** artifact and unzip it. Artifacts are kept for 14 days; rerun the workflow
+   (**Run workflow**) if it has expired.
 3. Open `PhotoLight-unsigned.ipa` in SideStore, which signs it with your Apple ID and installs it.
-4. Allow access to Photos when asked. PhotoLight needs full access to import from an album and to save exports.
+
+Either way, allow access to Photos when asked. PhotoLight needs full access to import from an album and to save exports.
 
 **Large exports.** A full-resolution raw file takes several hundred megabytes while it is developed, and an export runs
 more than one at a time. With the default memory budget, exporting a batch of high-resolution photos can make iPadOS
 close the app. Giving the app the increased memory limit avoids this: the author reports using the GetMoreRam app on a 12 GB
-iPad Air (M4) and and no longer sees crashes on large batches.
+iPad Air (M4) and no longer sees crashes on large batches.
 
 ## Status
 
