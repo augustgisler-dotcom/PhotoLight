@@ -73,7 +73,16 @@ pub(crate) fn take_native_slider_events(ctx: &egui::Context, id: &str) -> Vec<Na
         }
         let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(all).into_iter().partition(|event| event.id == id);
         *all = rest;
-        mine
+        // A finger sends many updates between two frames; only the latest says where the thumb is. Taking every one
+        // makes a slow edit (a mask) fall further behind the finger with each frame.
+        let mut kept: Vec<NativeSliderEvent> = Vec::with_capacity(mine.len());
+        for event in mine {
+            match kept.last_mut() {
+                Some(last) if last.phase == 1 && event.phase == 1 => *last = event,
+                _ => kept.push(event),
+            }
+        }
+        kept
     })
 }
 

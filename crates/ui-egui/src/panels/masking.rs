@@ -491,6 +491,8 @@ fn mask_local_scalar(app: &mut LightcraftApp, ui: &mut egui::Ui, target: (PhotoI
         visit = Visit { owner, revision: app.session.catalog.revision, epoch: visit.epoch.wrapping_add(1), pass, enabled, editing: false };
     }
     let id = ui.scope_id().with(("mask-local", owner, spec.id, visit.epoch));
+    // The UIKit slider over this row keeps one name while the finger is on it, however often the row restarts.
+    let native_id = ui.scope_id().with(("mask-local-native", spec.id));
     let number_spec = *spec;
     let nudge = crate::widgets::nudge_unit(spec);
     let policy = ScalarKeyPolicy::new(nudge).model_step(spec.step).shift_factor(5.0).trigger(ScalarKeyTrigger::HoveredOrFocused);
@@ -521,7 +523,7 @@ fn mask_local_scalar(app: &mut LightcraftApp, ui: &mut egui::Ui, target: (PhotoI
     // keeps its place, with the response of the whole row as its hit).
     if let Some(record) = record {
         // the iOS host overlays a UIKit slider on the track, which keeps the finger when the panel would scroll
-        crate::widgets::publish_native(ui, id, spec, crate::i18n::tr(spec.label), current, enabled, &record);
+        crate::widgets::publish_native(ui, native_id, spec, crate::i18n::tr(spec.label), current, enabled, &record);
         let focused = craft::ui::runtime::focus::focused_rec(ui.ctx());
         for (index, element) in record.elements.iter().enumerate() {
             let Some(facts) = &element.facts else { continue };
@@ -597,22 +599,23 @@ fn mask_local_scalar(app: &mut LightcraftApp, ui: &mut egui::Ui, target: (PhotoI
             }
         }
         // A touch on the UIKit slider over this row: begin, set as it moves, then end as one Undo step.
-        for (phase, value) in crate::widgets::native_edits(ui.ctx(), id, spec) {
+        for (phase, value) in crate::widgets::native_edits(ui.ctx(), native_id, spec) {
+            // A touch goes on if the row restarted under the finger (that ended its interaction): it begins again.
+            if phase <= 1 && !visit.editing && app.run("develop.beginInteraction", json!({"label":spec.label})).is_ok() {
+                app.ui.dragging_control = Some(marker.clone());
+                visit.editing = true;
+            }
             match phase {
-                0 => {
-                    if app.run("develop.beginInteraction", json!({"label":spec.label})).is_ok() {
-                        app.ui.dragging_control = Some(marker.clone());
-                        visit.editing = true;
-                    }
-                }
                 1 if visit.editing => {
                     let _ = set(app, spec, value);
                 }
-                2 if visit.editing => {
+                2 => {
                     let _ = set(app, spec, value);
-                    let _ = app.run("develop.endInteraction", json!({}));
-                    app.ui.dragging_control = None;
-                    visit.editing = false;
+                    if visit.editing {
+                        let _ = app.run("develop.endInteraction", json!({}));
+                        app.ui.dragging_control = None;
+                        visit.editing = false;
+                    }
                 }
                 3 if visit.editing => {
                     let _ = app.run("develop.cancelInteraction", json!({}));
