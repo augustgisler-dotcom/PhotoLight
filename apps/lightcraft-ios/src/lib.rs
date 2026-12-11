@@ -20,6 +20,7 @@ const HOME_INDICATOR_SLACK: f32 = 8.0;
 
 struct PhotoLightHost {
     app: LightcraftApp,
+    saved_seen_version: Option<String>,
     accepts_drops: bool,
     hover_attached: bool,
     safe_area_hooked: bool,
@@ -92,6 +93,12 @@ impl eframe::App for PhotoLightHost {
         lightcraft_ui_egui::widgets::begin_native_slider_frame(ui.ctx());
         let mut safe_ui = ui.new_child(egui::UiBuilder::new().max_rect(safe_area));
         self.app.ui(&mut safe_ui);
+        if let Some(version) = self.app.ui.seen_version.as_deref()
+            && self.saved_seen_version.as_deref() != Some(version)
+        {
+            native::set_seen_version(version);
+            self.saved_seen_version = Some(version.to_string());
+        }
         let native_sliders = lightcraft_ui_egui::widgets::take_native_sliders(ui.ctx());
         native::sync_sliders(&native_sliders, ui.ctx().zoom_factor());
         // touches no row took (its panel is not shown) do not wait for the next one
@@ -141,10 +148,12 @@ pub extern "C" fn start_winit_app() {
             }
             native::set_context(cc.egui_ctx.clone());
             let (session, problem) = library::open();
+            let seen_version = native::seen_version();
             let mut app = LightcraftApp::new(session, services());
+            app.ui.seen_version = seen_version.clone();
             app.library_problem = problem;
             app.try_install_framework(&cc.egui_ctx)?;
-            Ok(Box::new(PhotoLightHost { app, accepts_drops: false, hover_attached: false, safe_area_hooked: false }))
+            Ok(Box::new(PhotoLightHost { app, saved_seen_version: seen_version, accepts_drops: false, hover_attached: false, safe_area_hooked: false }))
         }),
     );
 
