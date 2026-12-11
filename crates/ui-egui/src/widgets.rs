@@ -8,14 +8,17 @@ use lightcraft_develop::{ControlSpec, Track};
 use crate::icons::{Icon, paint};
 use crate::theme::Tokens;
 
-/// Geometry and value for the iOS native-slider proof of concept.
+/// Geometry and value of a slider the iOS host overlays with a UIKit one.
 #[derive(Clone, Debug)]
 pub struct NativeSlider {
+    /// Names this row among all the rows: the key its [`NativeSliderEvent`]s come back under.
     pub id: String,
     pub label: String,
     pub min: f64,
     pub max: f64,
     pub value: f64,
+    /// Where `value` sits along the painted track, 0 to 1 (a curved scale included).
+    pub position: f64,
     pub rect: Rect,
     /// Vertical centre of the painted track in egui points.
     pub track_y: f32,
@@ -34,6 +37,44 @@ pub fn begin_native_slider_frame(ctx: &egui::Context) {
 /// Take the native slider geometry collected during the just-finished UI pass.
 pub fn take_native_sliders(ctx: &egui::Context) -> Vec<NativeSlider> {
     ctx.data_mut(|data| data.remove_temp::<Vec<NativeSlider>>(native_slider_frame_id())).unwrap_or_default()
+}
+
+/// A touch on a UIKit slider: what the row it overlays turns into the same edit its own drag would make, so every
+/// panel's slider (develop, mixer, masks, crop) keeps its own undo steps and commands.
+#[derive(Clone, Debug)]
+pub struct NativeSliderEvent {
+    /// The [`NativeSlider::id`] of the row.
+    pub id: String,
+    /// A place along the painted track, 0 to 1.
+    pub position: f64,
+    /// 0 = begin, 1 = update, 2 = commit, 3 = cancel.
+    pub phase: u32,
+}
+
+fn native_events_id() -> egui::Id {
+    egui::Id::new("photolight-native-slider-events")
+}
+
+/// Hand a UIKit slider's touch to the row it overlays; the row takes it on its next real pass.
+pub fn queue_native_slider_event(ctx: &egui::Context, event: NativeSliderEvent) {
+    ctx.data_mut(|data| data.get_temp_mut_or_default::<Vec<NativeSliderEvent>>(native_events_id()).push(event));
+}
+
+/// Drop touches no row took (its panel was not shown).
+pub fn discard_native_slider_events(ctx: &egui::Context) {
+    ctx.data_mut(|data| data.remove_temp::<Vec<NativeSliderEvent>>(native_events_id()));
+}
+
+pub(crate) fn take_native_slider_events(ctx: &egui::Context, id: &str) -> Vec<NativeSliderEvent> {
+    ctx.data_mut(|data| {
+        let all = data.get_temp_mut_or_default::<Vec<NativeSliderEvent>>(native_events_id());
+        if all.is_empty() {
+            return Vec::new();
+        }
+        let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(all).into_iter().partition(|event| event.id == id);
+        *all = rest;
+        mine
+    })
 }
 
 pub(crate) fn register_native_slider(ctx: &egui::Context, slider: NativeSlider) {

@@ -101,7 +101,6 @@ pub fn sync_sliders(sliders: &[lightcraft_ui_egui::widgets::NativeSlider], zoom:
         // UIKit hides controls not seen in this frame after all visible sliders are synchronized.
         unsafe { swift::photolight_begin_native_slider_frame() };
         for slider in sliders.iter().filter(|slider| slider.rect.width() > 0.0 && slider.rect.height() > 0.0) {
-            let Some(spec) = lightcraft_develop::controls::find(&slider.id) else { continue };
             let Ok(id) = std::ffi::CString::new(slider.id.as_str()) else { continue };
             // SAFETY: the string remains alive for the call; Swift copies it.
             unsafe {
@@ -109,7 +108,7 @@ pub fn sync_sliders(sliders: &[lightcraft_ui_egui::widgets::NativeSlider], zoom:
                     id.as_ptr(),
                     0.0,
                     1.0,
-                    spec.position(slider.value),
+                    slider.position,
                     slider.rect.min.x * zoom,
                     slider.rect.min.y * zoom,
                     slider.rect.width() * zoom,

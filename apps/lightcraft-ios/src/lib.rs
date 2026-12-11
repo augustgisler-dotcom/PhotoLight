@@ -15,6 +15,9 @@ use std::sync::Arc;
 
 use lightcraft_ui_egui::{LightcraftApp, Services};
 
+/// Points of the bottom safe area the app draws into anyway.
+const HOME_INDICATOR_SLACK: f32 = 8.0;
+
 struct PhotoLightHost {
     app: LightcraftApp,
     accepts_drops: bool,
@@ -45,35 +48,14 @@ fn services() -> Services {
     }
 }
 
-/// `value` on the control's steps and inside its range.
-fn on_steps(spec: &lightcraft_develop::ControlSpec, value: f64) -> f64 {
-    let stepped = if spec.step.is_finite() && spec.step > 0.0 { (value / spec.step).round() * spec.step } else { value };
-    // Drop the float noise a step's multiple carries.
-    spec.clamp((stepped * 1e6).round() / 1e6)
-}
-
 impl eframe::App for PhotoLightHost {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // A touch on a UIKit slider goes to the slider row it overlays, which edits as its own drag would.
         for event in native::take_slider_events() {
-            let Some(spec) = lightcraft_develop::controls::find(&event.id) else { continue };
-            // The native slider reports a place along the painted track; the control's value there, on its steps.
-            let value = on_steps(spec, spec.value_at(event.value));
-            match event.phase {
-                0 => {
-                    let _ = self.app.run("develop.beginInteraction", serde_json::json!({"label": spec.label}));
-                }
-                1 => {
-                    let _ = self.app.run("develop.set", serde_json::json!({"control": event.id, "value": value}));
-                }
-                2 => {
-                    let _ = self.app.run("develop.set", serde_json::json!({"control": event.id, "value": value}));
-                    let _ = self.app.run("develop.endInteraction", serde_json::json!({}));
-                }
-                3 => {
-                    let _ = self.app.run("develop.cancelInteraction", serde_json::json!({}));
-                }
-                _ => {}
-            }
+            lightcraft_ui_egui::widgets::queue_native_slider_event(
+                ctx,
+                lightcraft_ui_egui::widgets::NativeSliderEvent { id: event.id, position: event.value, phase: event.phase },
+            );
         }
         self.app.logic(ctx);
     }
@@ -84,6 +66,8 @@ impl eframe::App for PhotoLightHost {
         if self.safe_area_hooked
             && let Some(insets) = native::safe_area()
         {
+            // The home indicator needs less than the whole inset: the bottom toolbar sits closer to it.
+            let insets = egui::epaint::MarginF32 { bottom: (insets.bottom - HOME_INDICATOR_SLACK).max(0.0), ..insets };
             raw.safe_area_insets = Some(egui::SafeAreaInsets(insets));
         }
         // A hovering Apple Pencil moves the pointer as a mouse would. Touches and the pen's contact come first.
@@ -110,6 +94,8 @@ impl eframe::App for PhotoLightHost {
         self.app.ui(&mut safe_ui);
         let native_sliders = lightcraft_ui_egui::widgets::take_native_sliders(ui.ctx());
         native::sync_sliders(&native_sliders, ui.ctx().zoom_factor());
+        // touches no row took (its panel is not shown) do not wait for the next one
+        lightcraft_ui_egui::widgets::discard_native_slider_events(ui.ctx());
         if !self.accepts_drops {
             self.accepts_drops = native::attach_drop();
         }

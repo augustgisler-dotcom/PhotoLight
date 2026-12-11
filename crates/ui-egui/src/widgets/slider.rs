@@ -49,6 +49,8 @@ pub(crate) struct Row<'a> {
 
 /// What [`field`] showed.
 pub(crate) struct Shown {
+    /// The row's id, which names it to the iOS host's UIKit slider.
+    pub key: egui::Id,
     pub out: SliderFieldOutput,
     /// The track's component id, for adapters that route keys to a row themselves.
     pub track: Option<egui::Id>,
@@ -67,7 +69,7 @@ pub fn slider_named(ui: &mut Ui, spec: &ControlSpec, value: f64, enabled: bool, 
     if !real(ui) {
         return SliderOut::default();
     }
-    summarize(&shown.out.events, value)
+    with_native(ui, shown.key, spec, value, summarize(&shown.out.events, value))
 }
 
 /// [`slider`], its state kept apart per `salt` (the photo it edits).
@@ -81,7 +83,40 @@ pub(crate) fn slider_row(ui: &mut Ui, row: &Row<'_>) -> SliderOut {
     if !real(ui) {
         return SliderOut::default();
     }
-    summarize(&shown.out.events, row.value)
+    with_native(ui, shown.key, row.spec, row.value, summarize(&shown.out.events, row.value))
+}
+
+/// The key a row's UIKit slider is known by.
+fn native_key(id: egui::Id) -> String {
+    format!("{:x}", id.value())
+}
+
+/// `out` with what the iOS host's UIKit slider over this row did since the last pass, as the edit the row's own drag
+/// would have made. `shown` is the value the row shows, which an abandoned touch goes back to.
+fn with_native(ui: &Ui, id: egui::Id, spec: &ControlSpec, shown: f64, mut out: SliderOut) -> SliderOut {
+    let ctx = ui.ctx();
+    let began = id.with("native-begin");
+    for event in super::take_native_slider_events(ctx, &native_key(id)) {
+        let step = if spec.step.is_finite() && spec.step > 0.0 { spec.step } else { 0.0 };
+        let at = spec.value_at(event.position);
+        let value = spec.clamp(((if step > 0.0 { (at / step).round() * step } else { at }) * 1e6).round() / 1e6);
+        match event.phase {
+            0 => {
+                out.drag_started = true;
+                ctx.data_mut(|data| data.insert_temp(began, shown));
+            }
+            1 => out.value = Some(value),
+            2 => {
+                out.value = Some(value);
+                out.drag_stopped = true;
+            }
+            _ => {
+                out.cancelled = true;
+                out.value = ctx.data(|data| data.get_temp::<f64>(began)).or(Some(shown));
+            }
+        }
+    }
+    out
 }
 
 /// Whether this pass acts: never a sizing pass or the framework's measuring pass.
@@ -196,7 +231,7 @@ fn field_named(ui: &mut Ui, row: &Row<'_>, spoken: Option<&str>) -> Shown {
     if let Some(record) = record {
         track = publish(ui, row, id, spoken.unwrap_or(&name), &out, &record);
     }
-    Shown { out, track }
+    Shown { out, track, key: id }
 }
 
 /// Whether the whole of a track, and the thumb's reach above and below it, shows in this panel with nothing laid
@@ -325,11 +360,12 @@ fn publish(
             super::register_native_slider(
                 ctx,
                 super::NativeSlider {
-                    id: spec.id.to_owned(),
+                    id: native_key(id),
                     label: name.to_owned(),
                     min: spec.min,
                     max: spec.max,
                     value: row.value,
+                    position: spec.position(row.value),
                     rect: target,
                     track_y,
                     // not while a menu or dialog covers the track, or the panel has scrolled it half out
