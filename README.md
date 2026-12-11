@@ -91,8 +91,19 @@ Either way, allow access to Photos when asked. PhotoLight needs full access to i
 
 **Large exports.** A full-resolution raw file takes several hundred megabytes while it is developed, and an export runs
 more than one at a time. With the default memory budget, exporting a batch of high-resolution photos can make iPadOS
-close the app. Giving the app the increased memory limit avoids this: the author reports using the GetMoreRam app on a 12 GB
-iPad Air (M4) and no longer sees crashes on large batches.
+close the app. Giving the app the increased memory limit avoids this: the author uses
+[GetMoreRam](https://github.com/hugeBlack/GetMoreRam) on a 12 GB iPad Air (M4) and no longer sees crashes on large batches.
+
+To turn it on (steps from the GetMoreRam README):
+
+1. Sideload GetMoreRam itself, the same way as PhotoLight (it has no release downloads listed on its page, so you may
+   need to build it yourself).
+2. In its Settings, sign in with the Apple ID you used to sign PhotoLight.
+3. Open the **App IDs** page and tap **Refresh**.
+4. Tap PhotoLight, then **Add Increased Memory Limit**.
+5. Reinstall PhotoLight from SideStore, and check that it now shows the Increased Memory Limit.
+
+This only enlarges the memory iPadOS lets the app use. It does not make PhotoLight use less.
 
 ## Status
 
