@@ -76,6 +76,15 @@ and you sign and install it yourself with a sideloading tool such as [SideStore]
    pick the latest successful run.
 2. Download the **PhotoLight-unsigned-ipa** artifact and unzip it. Artifacts are kept for 14 days; rerun the workflow
    (**Run workflow**) if it has expired.
+**From a SideStore source.** Once a release has been published, you can add this source in SideStore (Sources, then +)
+and install and update PhotoLight from its Browse tab:
+
+```
+https://raw.githubusercontent.com/augustgisler-dotcom/photolight/ios-port/source.json
+```
+
+Or install by hand:
+
 3. Open `PhotoLight-unsigned.ipa` in SideStore, which signs it with your Apple ID and installs it.
 4. Allow access to Photos when asked. PhotoLight needs full access to import from an album and to save exports.
 
