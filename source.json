@@ -1,0 +1,62 @@
+{
+  "name": "ADG 3D Dev",
+  "subtitle": "A source for all of my apps",
+  "description": "Welcome to my source! Here you'll find all of my apps. I really don’t plan on making much more than the LightCraft port, although, I want to get Mindustry working with full mod support on iOS.",
+  "iconURL": "https://i.imgur.com/34COHre.jpeg",
+  "website": "",
+  "patreonURL": "",
+  "tintColor": "#16b0f2",
+  "featuredApps": [
+    "com.augustgisler.photolight"
+  ],
+  "apps": [
+    {
+      "name": "PhotoLight",
+      "bundleIdentifier": "com.augustgisler.photolight",
+      "marketplaceID": "",
+      "developerName": "ADG 3D Dev",
+      "subtitle": "Open-source Lightroom alternative",
+      "localizedDescription": "LightCraft ported to iPad!",
+      "iconURL": "https://i.imgur.com/3rdhO2a.png",
+      "tintColor": "#f2a516",
+      "category": "utilities",
+      "screenshots": {
+        "iphone": [],
+        "ipad": [
+          {
+            "imageURL": "https://i.imgur.com/rAGLVRZ.png",
+            "width": 2360,
+            "height": 1640
+          },
+          {
+            "imageURL": "https://i.imgur.com/EuvsSd6.jpeg",
+            "width": 2360,
+            "height": 1640
+          },
+          {
+            "imageURL": "https://i.imgur.com/kugtXk1.jpeg",
+            "width": 2360,
+            "height": 1640
+          },
+          {
+            "imageURL": "https://i.imgur.com/Q9vSEBs.jpeg",
+            "width": 2360,
+            "height": 1640
+          },
+          {
+            "imageURL": "https://i.imgur.com/mfEBiGZ.jpeg",
+            "width": 2360,
+            "height": 1640
+          }
+        ]
+      },
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "patreon": {}
+    }
+  ],
+  "news": []
+}

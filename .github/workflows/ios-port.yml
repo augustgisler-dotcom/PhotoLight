@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish the IPA as a GitHub release and add it to source.json
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -92,3 +97,38 @@ jobs:
           path: PhotoLight-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish release and update the SideStore source
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" ios/PhotoLight/Info.plist)
+          TAG="v${VERSION}-build${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" PhotoLight-unsigned.ipa --target "$GITHUB_SHA" \
+            --title "PhotoLight $VERSION (build $GITHUB_RUN_NUMBER)" \
+            --notes "Unsigned IPA for sideloading with SideStore."
+          python3 - "$VERSION" "$TAG" <<'PY'
+          import json, os, sys, datetime
+          version, tag = sys.argv[1:3]
+          size = os.path.getsize("PhotoLight-unsigned.ipa")
+          url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/PhotoLight-unsigned.ipa"
+          src = json.load(open("source.json"))
+          app = src["apps"][0]
+          app["versions"].insert(0, {
+              "version": version,
+              "buildVersion": os.environ["GITHUB_RUN_NUMBER"],
+              "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "16.0",
+              "localizedDescription": f"PhotoLight {version}",
+          })
+          json.dump(src, open("source.json", "w"), indent=2, ensure_ascii=False)
+          open("source.json", "a").write("\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json
+          git commit -m "chore(ios): add $TAG to the SideStore source [skip ci]"
+          git push origin HEAD:ios-port
