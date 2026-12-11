@@ -7,6 +7,26 @@ import UIKit
 import UniformTypeIdentifiers
 
 private let exportAlbumTitle = "PhotoLight Exports"
+private let seenVersionKey = "PhotoLight.seenVersion"
+
+/// Read the version of the startup tour most recently presented to the user.
+@_cdecl("photolight_get_seen_version")
+public func photoLightGetSeenVersion(_ buffer: UnsafeMutablePointer<CChar>, _ capacity: Int) -> Int {
+    guard capacity > 0, let version = UserDefaults.standard.string(forKey: seenVersionKey) else { return 0 }
+    let bytes = Array(version.utf8)
+    let count = min(bytes.count, capacity - 1)
+    for index in 0..<count {
+        buffer[index] = CChar(bitPattern: bytes[index])
+    }
+    buffer[count] = 0
+    return count
+}
+
+/// Persist the version after the startup dialog has been presented.
+@_cdecl("photolight_set_seen_version")
+public func photoLightSetSeenVersion(_ version: UnsafePointer<CChar>) {
+    UserDefaults.standard.set(String(cString: version), forKey: seenVersionKey)
+}
 
 /// Collects the results of loads that finish on background queues.
 private final class ImportBatch: @unchecked Sendable {
