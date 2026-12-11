@@ -520,6 +520,8 @@ fn mask_local_scalar(app: &mut LightcraftApp, ui: &mut egui::Ui, target: (PhotoI
     // also for an arena child with no egui response of its own and for a row scrolled out of the panel (which then
     // keeps its place, with the response of the whole row as its hit).
     if let Some(record) = record {
+        // the iOS host overlays a UIKit slider on the track, which keeps the finger when the panel would scroll
+        crate::widgets::publish_native(ui, id, spec, crate::i18n::tr(spec.label), current, enabled, &record);
         let focused = craft::ui::runtime::focus::focused_rec(ui.ctx());
         for (index, element) in record.elements.iter().enumerate() {
             let Some(facts) = &element.facts else { continue };
@@ -587,6 +589,32 @@ fn mask_local_scalar(app: &mut LightcraftApp, ui: &mut egui::Ui, target: (PhotoI
                     visit.editing = false;
                 }
                 EditEvent::Cancel { .. } if visit.editing => {
+                    let _ = app.run("develop.cancelInteraction", json!({}));
+                    app.ui.dragging_control = None;
+                    visit.editing = false;
+                }
+                _ => {}
+            }
+        }
+        // A touch on the UIKit slider over this row: begin, set as it moves, then end as one Undo step.
+        for (phase, value) in crate::widgets::native_edits(ui.ctx(), id, spec) {
+            match phase {
+                0 => {
+                    if app.run("develop.beginInteraction", json!({"label":spec.label})).is_ok() {
+                        app.ui.dragging_control = Some(marker.clone());
+                        visit.editing = true;
+                    }
+                }
+                1 if visit.editing => {
+                    let _ = set(app, spec, value);
+                }
+                2 if visit.editing => {
+                    let _ = set(app, spec, value);
+                    let _ = app.run("develop.endInteraction", json!({}));
+                    app.ui.dragging_control = None;
+                    visit.editing = false;
+                }
+                3 if visit.editing => {
                     let _ = app.run("develop.cancelInteraction", json!({}));
                     app.ui.dragging_control = None;
                     visit.editing = false;

@@ -221,7 +221,8 @@ pub(super) fn flip(s: &mut Session, p: &Value, horizontal: bool) -> Result<Value
     Ok(json!({"changed": n}))
 }
 
-/// `library.selectBy`: select the photos in view that match every given criterion.
+/// `library.selectBy`: select the photos in view that match every given criterion (`edited` picks the photos that
+/// have develop edits, or with `false` those that have none).
 pub(super) fn select_by(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "library.selectBy";
     let flag: Option<lightcraft_catalog::Flag> = match p.get("flag") {
@@ -235,8 +236,12 @@ pub(super) fn select_by(s: &mut Session, p: &Value) -> Result<Value> {
         Some(l) => Some(Some(serde_json::from_value(json!(l)).map_err(|_| bad(C, format!("unknown label `{l}`")))?)),
         None => None,
     };
-    if flag.is_none() && rating.is_none() && label.is_none() {
-        return Err(bad(C, "give flag, rating and/or label"));
+    let edited = match p.get("edited") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(v.as_bool().ok_or_else(|| bad(C, "edited is true or false"))?),
+    };
+    if flag.is_none() && rating.is_none() && label.is_none() && edited.is_none() {
+        return Err(bad(C, "give flag, rating, label and/or edited"));
     }
     let matches = |ph: &lightcraft_catalog::Photo| {
         flag.is_none_or(|f| ph.flag == f)
@@ -246,6 +251,7 @@ pub(super) fn select_by(s: &mut Session, p: &Value) -> Result<Value> {
                 _ => ph.rating >= r,
             })
             && label.is_none_or(|l| ph.label == l)
+            && edited.is_none_or(|e| ph.is_edited() == e)
     };
     let mut ids: Vec<PhotoId> = if bool_or(p, "add", false) { s.selection.ids.clone() } else { Vec::new() };
     for id in s.visible_cloned() {

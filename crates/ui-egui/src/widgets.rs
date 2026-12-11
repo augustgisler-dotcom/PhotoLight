@@ -1116,7 +1116,7 @@ pub mod rating;
 mod slider;
 pub use hit_area::{HitArea, HitAreaOutput};
 pub use icon_button::IconButtonOutput;
-pub(crate) use slider::{Row as SliderRow, field as slider_field, slider_row, slider_salted};
+pub(crate) use slider::{Row as SliderRow, field as slider_field, native_edits, publish_native, slider_row, slider_salted};
 pub use slider::{SliderOut, slider, slider_named};
 mod text_button;
 pub mod text_field;

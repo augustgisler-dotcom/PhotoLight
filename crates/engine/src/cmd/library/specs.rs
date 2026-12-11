@@ -537,10 +537,10 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             "library.selectBy",
-            "Select by Flag, Rating or Label",
+            "Select by Flag, Rating, Label or Edits",
             [],
             None,
-            "{flag?: pick|reject|none, rating?: 0..5, ratingOp?: gte|eq|lte (default gte), label?: red|…|none, add?: bool (extend the selection)} — among the photos in view",
+            "{flag?: pick|reject|none, rating?: 0..5, ratingOp?: gte|eq|lte (default gte), label?: red|…|none, edited?: bool (has develop edits), add?: bool (extend the selection)} — among the photos in view",
             always,
             select_by
         ),

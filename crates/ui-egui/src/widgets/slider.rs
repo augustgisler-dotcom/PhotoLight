@@ -86,6 +86,61 @@ pub(crate) fn slider_row(ui: &mut Ui, row: &Row<'_>) -> SliderOut {
     with_native(ui, shown.key, row.spec, row.value, summarize(&shown.out.events, row.value))
 }
 
+/// `spec`'s value at a place along the track, on its steps and inside its range.
+fn native_value(spec: &ControlSpec, position: f64) -> f64 {
+    let at = spec.value_at(position);
+    let stepped = if spec.step.is_finite() && spec.step > 0.0 { (at / spec.step).round() * spec.step } else { at };
+    spec.clamp((stepped * 1e6).round() / 1e6)
+}
+
+/// What a UIKit slider over a row that builds its own `SliderField` did since the last pass: `(phase, value)` with
+/// phase 0 = begin, 1 = update, 2 = commit, 3 = cancel (the value of a begin or cancel is not to be used).
+pub(crate) fn native_edits(ctx: &egui::Context, id: egui::Id, spec: &ControlSpec) -> Vec<(u32, f64)> {
+    super::take_native_slider_events(ctx, &native_key(id)).into_iter().map(|event| (event.phase, native_value(spec, event.position))).collect()
+}
+
+/// Lets the iOS host overlay the track of a slider a panel built itself (`record` is what the framework recorded
+/// while it showed the `SliderField` known as `id`).
+pub(crate) fn publish_native(
+    ui: &Ui,
+    id: egui::Id,
+    spec: &ControlSpec,
+    name: &str,
+    value: f64,
+    enabled: bool,
+    record: &craft::ui::runtime::inspect::Recorded,
+) {
+    let ctx = ui.ctx();
+    for (index, element) in record.elements.iter().enumerate() {
+        if element.facts.as_ref().is_none_or(|facts| facts.role != "Slider") {
+            continue;
+        }
+        let rect = record.stop_rect(index).unwrap_or(element.rect);
+        let Some(thumb) =
+            record.hits.iter().find(|hit| hit.owner == element.id && hit.part.is_some_and(|part| part.key == craft::ui::value_drag::Slider::THUMB))
+        else {
+            continue;
+        };
+        let target = rect.shrink2(egui::vec2((thumb.bounds.width() * 0.5).min(rect.width() * 0.5), 0.0));
+        let track_y = thumb.bounds.center().y;
+        super::register_native_slider(
+            ctx,
+            super::NativeSlider {
+                id: native_key(id),
+                label: name.to_owned(),
+                min: spec.min,
+                max: spec.max,
+                value,
+                position: spec.position(value),
+                rect: target,
+                track_y,
+                enabled: enabled && ui.is_enabled() && native_reachable(ctx, ui, target, track_y),
+            },
+        );
+        return;
+    }
+}
+
 /// The key a row's UIKit slider is known by.
 fn native_key(id: egui::Id) -> String {
     format!("{:x}", id.value())
@@ -97,9 +152,7 @@ fn with_native(ui: &Ui, id: egui::Id, spec: &ControlSpec, shown: f64, mut out: S
     let ctx = ui.ctx();
     let began = id.with("native-begin");
     for event in super::take_native_slider_events(ctx, &native_key(id)) {
-        let step = if spec.step.is_finite() && spec.step > 0.0 { spec.step } else { 0.0 };
-        let at = spec.value_at(event.position);
-        let value = spec.clamp(((if step > 0.0 { (at / step).round() * step } else { at }) * 1e6).round() / 1e6);
+        let value = native_value(spec, event.position);
         match event.phase {
             0 => {
                 out.drag_started = true;
