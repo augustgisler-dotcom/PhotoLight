@@ -207,3 +207,68 @@ public func photoLightSafeAreaInset(_ edge: Int32) -> Float {
     default: return Float(insets.right)
     }
 }
+
+// MARK: - Numeric keypad
+
+@_silgen_name("photolight_keyboard_done")
+private func photolightKeyboardDone()
+
+private var photoLightNumericKeyboard = false
+private var photoLightKeyboardHooked = false
+
+/// The bar above the number pad: the pad has no minus key, so it carries one, and a Done key.
+private final class PhotoLightKeyboardBar: NSObject {
+    let toolbar: UIToolbar = {
+        let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+        bar.autoresizingMask = .flexibleWidth
+        return bar
+    }()
+    weak var view: UIView?
+
+    override init() {
+        super.init()
+        let minus = UIBarButtonItem(title: "\u{2212}", style: .plain, target: self, action: #selector(minus))
+        let space = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
+        let done = UIBarButtonItem(title: "Done", style: .done, target: self, action: #selector(done))
+        toolbar.items = [minus, space, done]
+    }
+
+    @objc func minus() {
+        _ = view?.perform(Selector(("insertText:")), with: "-")
+    }
+
+    @objc func done() {
+        photolightKeyboardDone()
+    }
+}
+
+private let photoLightKeyboardBar = PhotoLightKeyboardBar()
+
+private func photoLightTextView() -> UIView? {
+    photoLightKeyWindow()?.rootViewController?.view
+}
+
+/// Show the decimal pad (with a minus and Done bar) instead of the full keyboard while a number is
+/// being edited. winit's view has no keyboard type of its own, so the two answers are added to its
+/// class. Returns false until that has been possible; call again on a later frame.
+@_cdecl("photolight_set_numeric_keyboard")
+public func photoLightSetNumericKeyboard(_ numeric: Bool) -> Bool {
+    guard let view = photoLightTextView() else { return false }
+    if !photoLightKeyboardHooked {
+        guard let viewClass = object_getClass(view) else { return false }
+        let typeBlock: @convention(block) (AnyObject) -> Int = { _ in photoLightNumericKeyboard ? 8 : 0 }
+        let accessoryBlock: @convention(block) (AnyObject) -> AnyObject? = { _ in
+            photoLightNumericKeyboard ? photoLightKeyboardBar.toolbar : nil
+        }
+        // 8 is UIKeyboardType.decimalPad, 0 is .default
+        _ = class_addMethod(viewClass, #selector(getter: UITextInputTraits.keyboardType), imp_implementationWithBlock(typeBlock as Any), "q@:")
+        _ = class_addMethod(viewClass, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(accessoryBlock as Any), "@@:")
+        photoLightKeyboardHooked = true
+    }
+    photoLightKeyboardBar.view = view
+    if photoLightNumericKeyboard != numeric {
+        photoLightNumericKeyboard = numeric
+        if view.isFirstResponder { view.reloadInputViews() }
+    }
+    return true
+}

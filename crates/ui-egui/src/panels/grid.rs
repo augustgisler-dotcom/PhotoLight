@@ -839,6 +839,17 @@ fn cell(app: &mut LightcraftApp, ui: &mut egui::Ui, id: PhotoId, r: Rect, view: 
         surround: square,
     };
     let badge = crate::thumb::overlay(app, ui, &overlay);
+    if app.ui.select_mode {
+        // a tick badge: filled when the photo is selected, an empty ring otherwise (not colour alone)
+        let on = selected;
+        let c = pos2(photo_rect.left() + 14.0, photo_rect.bottom() - 14.0);
+        let p = ui.painter();
+        p.circle_filled(c, 9.0, if on { t.accent } else { Color32::from_black_alpha(110) });
+        p.circle_stroke(c, 9.0, Stroke::new(1.5, Color32::WHITE));
+        if on {
+            paint(p, Rect::from_center_size(c, vec2(12.0, 12.0)), crate::icons::Icon::Check, Color32::WHITE);
+        }
+    }
     if let Some(resp) = &resp {
         cell_interaction(app, ui, resp, id, &photo, badge);
     }
@@ -942,7 +953,7 @@ fn cell_interaction(
         let m = ui.input(|i| i.modifiers);
         let mode = if m.shift {
             "range"
-        } else if m.command {
+        } else if m.command || app.ui.select_mode {
             "toggle"
         } else {
             "replace"

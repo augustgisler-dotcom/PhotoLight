@@ -24,6 +24,10 @@ struct PhotoLightHost {
     accepts_drops: bool,
     hover_attached: bool,
     safe_area_hooked: bool,
+    /// Whether the text field being edited takes a number, decided once per edit, and whether the
+    /// number pad is what Swift was last told to show (false until the view could be told).
+    numeric_context: Option<((egui::Id, u64), bool)>,
+    numeric_keyboard: Option<bool>,
 }
 
 /// A file iPadOS dropped on the app, in the form egui's own drops take.
@@ -46,6 +50,42 @@ fn services() -> Services {
         write: Some(Box::new(native::save_export)),
         write_shared: Some(Arc::new(native::save_export)),
         ..Services::default()
+    }
+}
+
+/// Whether the text being edited is a number: digits with at most signs, separators and a unit.
+fn is_numeric_text(text: &str) -> bool {
+    text.chars().any(|c| c.is_ascii_digit()) && text.chars().all(|c| c.is_ascii_digit() || ".,-+\u{2212}\u{b0}% K".contains(c))
+}
+
+impl PhotoLightHost {
+    /// Show the number pad while a number field is being edited, the full keyboard otherwise.
+    fn update_keyboard(&mut self, ctx: &egui::Context) {
+        let ime = ctx.output(|output| output.ime.clone());
+        let numeric = match ime {
+            None => {
+                self.numeric_context = None;
+                false
+            }
+            Some(ime) => {
+                let key = (ime.owner, ime.context_generation);
+                match self.numeric_context {
+                    Some((seen, numeric)) if seen == key => numeric,
+                    _ => {
+                        // decided from the text the edit began with, so typing letters cannot flip it
+                        let numeric = match &ime.surrounding_text {
+                            egui::output::IMESurroundingText::Available(text) => is_numeric_text(&text.text),
+                            _ => false,
+                        };
+                        self.numeric_context = Some((key, numeric));
+                        numeric
+                    }
+                }
+            }
+        };
+        if self.numeric_keyboard != Some(numeric) && native::set_numeric_keyboard(numeric) {
+            self.numeric_keyboard = Some(numeric);
+        }
     }
 }
 
@@ -82,6 +122,18 @@ impl eframe::App for PhotoLightHost {
             Some(None) if !touching => raw.events.push(egui::Event::PointerGone),
             _ => {}
         }
+        // Done on the number pad ends the edit the way Return does.
+        if native::take_keyboard_done() {
+            for pressed in [true, false] {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Enter,
+                    physical_key: Some(egui::Key::Enter),
+                    pressed,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+        }
         self.app.raw_input_hook(ctx, raw);
     }
 
@@ -103,6 +155,7 @@ impl eframe::App for PhotoLightHost {
         native::sync_sliders(&native_sliders, ui.ctx().zoom_factor());
         // touches no row took (its panel is not shown) do not wait for the next one
         lightcraft_ui_egui::widgets::discard_native_slider_events(ui.ctx());
+        self.update_keyboard(ui.ctx());
         if !self.accepts_drops {
             self.accepts_drops = native::attach_drop();
         }
@@ -153,7 +206,15 @@ pub extern "C" fn start_winit_app() {
             app.ui.seen_version = seen_version.clone();
             app.library_problem = problem;
             app.try_install_framework(&cc.egui_ctx)?;
-            Ok(Box::new(PhotoLightHost { app, saved_seen_version: seen_version, accepts_drops: false, hover_attached: false, safe_area_hooked: false }))
+            Ok(Box::new(PhotoLightHost {
+                app,
+                saved_seen_version: seen_version,
+                accepts_drops: false,
+                hover_attached: false,
+                safe_area_hooked: false,
+                numeric_context: None,
+                numeric_keyboard: None,
+            }))
         }),
     );
 

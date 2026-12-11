@@ -6,6 +6,7 @@
 
 use std::ffi::{CStr, c_char};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 
@@ -19,6 +20,8 @@ static PICK: Mutex<Option<Sender<Vec<String>>>> = Mutex::new(None);
 static DROPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static SLIDER_EVENTS: Mutex<Vec<NativeSliderEvent>> = Mutex::new(Vec::new());
 /// The latest Apple Pencil hover: `Some(Some(point))` while hovering, `Some(None)` once it left.
+/// Set by the keyboard bar's Done key, taken by the host to end the edit.
+static KEYBOARD_DONE: AtomicBool = AtomicBool::new(false);
 static HOVER: Mutex<Option<Option<(f32, f32)>>> = Mutex::new(None);
 
 #[derive(Clone, Debug)]
@@ -55,6 +58,7 @@ mod swift {
         );
         pub fn photolight_finish_native_slider_frame();
         pub safe fn photolight_attach_hover() -> bool;
+        pub safe fn photolight_set_numeric_keyboard(numeric: bool) -> bool;
         pub safe fn photolight_install_safe_area_hook() -> bool;
         pub safe fn photolight_safe_area_inset(edge: i32) -> f32;
     }
@@ -67,7 +71,9 @@ pub fn seen_version() -> Option<String> {
         let mut buffer = [0 as c_char; 128];
         // SAFETY: Swift writes at most `capacity - 1` bytes and always NUL-terminates.
         let length = unsafe { swift::photolight_get_seen_version(buffer.as_mut_ptr(), buffer.len()) };
-        if length == 0 || length >= buffer.len() { return None; }
+        if length == 0 || length >= buffer.len() {
+            return None;
+        }
         // SAFETY: the Swift function guarantees a NUL-terminated buffer.
         return Some(unsafe { CStr::from_ptr(buffer.as_ptr()) }.to_string_lossy().into_owned());
     }
@@ -179,6 +185,22 @@ pub fn safe_area() -> Option<egui::epaint::MarginF32> {
     None
 }
 
+/// Ask for the number pad (true) or the full keyboard (false). False means the view is not ready: try again later.
+pub fn set_numeric_keyboard(numeric: bool) -> bool {
+    #[cfg(target_os = "ios")]
+    return swift::photolight_set_numeric_keyboard(numeric);
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = numeric;
+        true
+    }
+}
+
+/// Whether Done was pressed on the keyboard bar since the last call.
+pub fn take_keyboard_done() -> bool {
+    KEYBOARD_DONE.swap(false, Ordering::Relaxed)
+}
+
 /// The pencil's latest hover since the last call.
 pub fn take_hover() -> Option<Option<(f32, f32)>> {
     HOVER.lock().ok().and_then(|mut hover| hover.take())
@@ -287,5 +309,11 @@ pub extern "C" fn photolight_hover(x: f32, y: f32, phase: u32) {
     if let Ok(mut hover) = HOVER.lock() {
         *hover = Some(at);
     }
+    wake();
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn photolight_keyboard_done() {
+    KEYBOARD_DONE.store(true, Ordering::Relaxed);
     wake();
 }

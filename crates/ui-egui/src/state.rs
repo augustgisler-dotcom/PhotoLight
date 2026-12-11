@@ -358,6 +358,10 @@ pub struct UiState {
     /// The keyword painter: clicking a photo in the grid toggles this keyword on it.
     #[serde(skip)]
     pub keyword_painter: Option<String>,
+    /// Select mode (touch): a tap on a photo adds it to or removes it from the selection, as Cmd-click
+    /// does with a keyboard. Not saved.
+    #[serde(skip)]
+    pub select_mode: bool,
     /// The text of the Keywords panel's painter box: the keyword Enable Painting paints.
     #[serde(skip)]
     pub keyword_painter_text: String,
@@ -684,6 +688,7 @@ impl Default for UiState {
             slideshow: None,
             second_window: false,
             keyword_painter: None,
+            select_mode: false,
             keyword_painter_text: String::new(),
             keywording_view: KeywordingView::default(),
             keyword_chips_all: None,

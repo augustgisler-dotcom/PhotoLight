@@ -55,6 +55,11 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
                         let sort = icon_button(ui, "sort", Icon::Sort, vec2(30.0, 30.0), false, true, "Sort");
                         let sort_enabled = ui.is_enabled();
                         sort_menu(app, ui, &sort.response, sort_enabled);
+                        ui.add_space(6.0);
+                        let select = icon_button(ui, "selectMode", Icon::Check, vec2(30.0, 30.0), app.ui.select_mode, true, "Select (tap photos to add or remove them)");
+                        if select.clicked() {
+                            app.ui.select_mode = !app.ui.select_mode;
+                        }
                     } else {
                         let current_icon = VIEW_MODES.iter().find(|(_, _, mode, _)| *mode == app.ui.view).map_or(Icon::More, |(_, icon, _, _)| *icon);
                         let more = icon_button(ui, "viewOptions", current_icon, vec2(40.0, 32.0), true, true, "View");
