@@ -186,6 +186,11 @@ pub(super) fn control(app: &mut LightcraftApp, ui: &mut egui::Ui, settings: &Dev
                 apply(app, ui.ctx(), spec, event);
             }
         }
+        // the UIKit slider over the track (iOS): the same transaction as a drag of the track itself
+        if enabled && ui.is_enabled() {
+            let out = crate::widgets::native_out(ui, &shown, spec, value);
+            super::apply_slider_out(app, spec, out, |app, value| app.run("develop.set", json!({"control": spec.id, "value": value})));
+        }
     }
 }
 

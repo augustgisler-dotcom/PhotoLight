@@ -141,6 +141,12 @@ pub(crate) fn publish_native(
     }
 }
 
+/// What the iOS host's UIKit slider over a row shown by [`field`] did since the last pass, as the edit the row's own
+/// drag would have made, for a panel that reads the row's events itself instead of calling [`slider_row`].
+pub(crate) fn native_out(ui: &Ui, shown: &Shown, spec: &ControlSpec, value: f64) -> SliderOut {
+    with_native(ui, shown.key, spec, value, SliderOut::default())
+}
+
 /// The key a row's UIKit slider is known by.
 fn native_key(id: egui::Id) -> String {
     format!("{:x}", id.value())
