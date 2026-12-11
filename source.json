@@ -3,8 +3,7 @@
   "subtitle": "A source for all of my apps",
   "description": "Welcome to my source! Here you'll find all of my apps. I really don’t plan on making much more than the LightCraft port, although, I want to get Mindustry working with full mod support on iOS.",
   "iconURL": "https://i.imgur.com/34COHre.jpeg",
-  "website": "",
-  "patreonURL": "",
+  "website": "https://github.com/augustgisler-dotcom/photolight",
   "tintColor": "#16b0f2",
   "featuredApps": [
     "com.augustgisler.photolight"
@@ -13,7 +12,6 @@
     {
       "name": "PhotoLight",
       "bundleIdentifier": "com.augustgisler.photolight",
-      "marketplaceID": "",
       "developerName": "ADG 3D Dev",
       "subtitle": "Open-source Lightroom alternative",
       "localizedDescription": "LightCraft ported to iPad!",
@@ -54,8 +52,7 @@
       "appPermissions": {
         "entitlements": [],
         "privacy": {}
-      },
-      "patreon": {}
+      }
     }
   ],
   "news": []
