@@ -56,7 +56,8 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             let mut sw = 640.0f32.min(2.0 * (full.right() - 310.0 - bar.center().x)).max(190.0);
             if !app.native_menu {
                 // leave room for the in-window menus left of the (centred) search field
-                let menus_right = full.left() + 140.0 + crate::menubar::bar_width(ui) + 24.0;
+                let clock_room = app.ui.system_status.as_ref().map_or(0.0, |s| 14.0 + status_text_width(ui, &s.clock));
+                let menus_right = full.left() + 140.0 + clock_room + crate::menubar::bar_width(ui) + 24.0;
                 sw = sw.min(2.0 * (bar.center().x - menus_right)).max(190.0);
             }
             let search_left = bar.center().x - sw / 2.0;
@@ -69,6 +70,9 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             filter_button(app, ui, &t, sr);
             let x = right_icons(app, ui, &t, full);
             appearance_button(app, ui, &t, full, x);
+            if let Some(status) = app.ui.system_status.clone() {
+                battery(ui, &t, full, x - 28.0, &status);
+            }
         });
     if let Some(slot) = slot {
         ui.ctx().layer_painter(ui.layer_id()).set(slot, egui::Shape::rect_filled(panel.response.rect, 0.0, t.chrome));
@@ -89,6 +93,11 @@ fn nav_buttons(app: &mut LightcraftApp, ui: &mut egui::Ui, search_left: f32) {
             let _ = app.run("view.back", json!({}));
         }
         icon_button(ui, "forward", Icon::Forward, vec2(30.0, 30.0), false, false, crate::i18n::tr("Forward"));
+        if let Some(status) = &app.ui.system_status {
+            // the time and date, where a status bar would have them
+            ui.add_space(10.0);
+            ui.add(egui::Label::new(egui::RichText::new(&status.clock).size(13.0)).selectable(false));
+        }
         if !app.native_menu {
             // no native menu bar (web, Windows, Linux): menus in the top bar
             ui.add_space(10.0);
@@ -382,3 +391,23 @@ fn unsaved_tip(n: usize, e: &str) -> String {
 #[cfg(test)]
 #[path = "appearance_settings_menu_port_tests.rs"]
 mod appearance_settings_menu_port_tests;
+
+/// The width of the status text in the top bar.
+fn status_text_width(ui: &egui::Ui, text: &str) -> f32 {
+    ui.painter().layout_no_wrap(text.to_owned(), egui::FontId::proportional(13.0), egui::Color32::WHITE).size().x
+}
+
+/// The battery, ending at `right`: a small cell filled to its charge and the percentage beside it.
+fn battery(ui: &mut egui::Ui, t: &Tokens, full: Rect, right: f32, status: &crate::state::SystemStatus) {
+    let Some(level) = status.battery else { return };
+    let painter = ui.painter().clone();
+    let ink = if status.charging { t.accent } else { t.text };
+    let text = painter.layout_no_wrap(format!("{level}%"), egui::FontId::proportional(13.0), ink);
+    let text_pos = pos2(right - text.size().x, full.center().y - text.size().y / 2.0);
+    painter.galley(text_pos, text, ink);
+    let body = Rect::from_center_size(pos2(text_pos.x - 8.0 - 12.0, full.center().y), vec2(24.0, 12.0));
+    painter.rect_stroke(body, 3.0, egui::Stroke::new(1.2, ink), egui::StrokeKind::Inside);
+    painter.rect_filled(Rect::from_center_size(pos2(body.right() + 2.0, body.center().y), vec2(2.5, 5.0)), 1.0, ink);
+    let fill_w = (body.width() - 4.0) * f32::from(level.min(100)) / 100.0;
+    painter.rect_filled(Rect::from_min_size(body.min + vec2(2.0, 2.0), vec2(fill_w, body.height() - 4.0)), 1.5, ink);
+}

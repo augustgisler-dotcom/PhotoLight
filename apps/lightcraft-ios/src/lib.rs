@@ -34,6 +34,8 @@ struct PhotoLightHost {
     low_memory_settled: bool,
     low_memory_asking: bool,
     shortcut_for: Option<bool>,
+    /// When the clock and battery were last read.
+    status_at: Option<std::time::Instant>,
 }
 
 /// A file iPadOS dropped on the app, in the form egui's own drops take.
@@ -65,6 +67,19 @@ fn is_numeric_text(text: &str) -> bool {
 }
 
 impl PhotoLightHost {
+    /// The time and battery the top bar shows, since the system status bar is hidden: read every few
+    /// seconds, and the frame asked for again so the minute changes on time.
+    fn sync_status(&mut self, ctx: &egui::Context) {
+        const EVERY: std::time::Duration = std::time::Duration::from_secs(5);
+        if self.status_at.is_some_and(|at| at.elapsed() < EVERY) {
+            return;
+        }
+        self.status_at = Some(std::time::Instant::now());
+        let (battery, charging) = native::battery();
+        self.app.ui.system_status = Some(lightcraft_ui_egui::state::SystemStatus { clock: native::status_text(), battery, charging });
+        ctx.request_repaint_after(EVERY);
+    }
+
     /// Low-memory mode: the first-launch question, the icon's quick action, and keeping the choice.
     fn sync_low_memory(&mut self, ctx: &egui::Context) {
         if let Some(on) = native::take_low_memory_answer() {
@@ -208,6 +223,7 @@ impl eframe::App for PhotoLightHost {
         lightcraft_ui_egui::widgets::discard_native_slider_events(ui.ctx());
         self.update_keyboard(ui.ctx());
         self.sync_low_memory(ui.ctx());
+        self.sync_status(ui.ctx());
         if !self.accepts_drops {
             self.accepts_drops = native::attach_drop();
         }
@@ -272,6 +288,7 @@ pub extern "C" fn start_winit_app() {
                 low_memory_settled: low_memory.is_some(),
                 low_memory_asking: false,
                 shortcut_for: None,
+                status_at: None,
             }))
         }),
     );

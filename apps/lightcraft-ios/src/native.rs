@@ -64,6 +64,9 @@ mod swift {
         pub safe fn photolight_attach_hover() -> bool;
         pub safe fn photolight_set_numeric_keyboard(numeric: bool, x: f32, y: f32, width: f32, height: f32) -> bool;
         pub safe fn photolight_low_memory_state() -> i32;
+        pub fn photolight_status_text(buffer: *mut u8, capacity: i32) -> i32;
+        pub safe fn photolight_battery_percent() -> i32;
+        pub safe fn photolight_battery_charging() -> bool;
         pub safe fn photolight_save_low_memory(on: bool);
         pub safe fn photolight_ask_low_memory() -> bool;
         pub safe fn photolight_update_shortcut(on: bool);
@@ -203,6 +206,31 @@ pub fn set_numeric_keyboard(numeric: bool, field: [f32; 4]) -> bool {
         let _ = (numeric, field);
         true
     }
+}
+
+/// The time and date as the person's settings write them, for the top bar.
+pub fn status_text() -> String {
+    #[cfg(target_os = "ios")]
+    {
+        let mut buffer = [0u8; 64];
+        // SAFETY: the buffer is 64 bytes and that is the capacity passed; Swift writes at most that many.
+        let written = unsafe { swift::photolight_status_text(buffer.as_mut_ptr(), buffer.len() as i32) };
+        let len = usize::try_from(written).unwrap_or(0).min(buffer.len());
+        return String::from_utf8_lossy(&buffer[..len]).into_owned();
+    }
+    #[cfg(not(target_os = "ios"))]
+    String::new()
+}
+
+/// The battery's charge (0 to 100) when known, and whether it is charging.
+pub fn battery() -> (Option<u8>, bool) {
+    #[cfg(target_os = "ios")]
+    {
+        let percent = swift::photolight_battery_percent();
+        return (u8::try_from(percent).ok().map(|p| p.min(100)), swift::photolight_battery_charging());
+    }
+    #[cfg(not(target_os = "ios"))]
+    (None, false)
 }
 
 /// The saved low-memory choice: `None` until the person has been asked or has chosen.

@@ -432,3 +432,45 @@ func photoLightHandleShortcut(_ item: UIApplicationShortcutItem) -> Bool {
     photolightToggleLowMemory()
     return true
 }
+
+// MARK: - Clock and battery
+
+private let photoLightTimeFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.dateStyle = .none
+    formatter.timeStyle = .short
+    return formatter
+}()
+
+private let photoLightDateFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
+    return formatter
+}()
+
+/// The time and date for the top bar, in the person's own style (12 or 24 hour), as UTF-8 into the
+/// buffer; returns how many bytes were written.
+@_cdecl("photolight_status_text")
+public func photoLightStatusText(_ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int32) -> Int32 {
+    let now = Date()
+    let text = photoLightTimeFormatter.string(from: now) + "  " + photoLightDateFormatter.string(from: now)
+    let bytes = Array(text.utf8)
+    let count = min(bytes.count, Int(capacity))
+    for index in 0..<count { buffer[index] = bytes[index] }
+    return Int32(count)
+}
+
+/// The battery's charge, 0 to 100, or -1 when the device does not say.
+@_cdecl("photolight_battery_percent")
+public func photoLightBatteryPercent() -> Int32 {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    let level = UIDevice.current.batteryLevel
+    return level < 0 ? -1 : Int32((level * 100).rounded())
+}
+
+@_cdecl("photolight_battery_charging")
+public func photoLightBatteryCharging() -> Bool {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    let state = UIDevice.current.batteryState
+    return state == .charging || state == .full
+}

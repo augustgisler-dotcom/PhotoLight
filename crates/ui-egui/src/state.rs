@@ -20,6 +20,15 @@ pub use view::{
     ToolOverlay, ViewMode, Zoom,
 };
 
+/// What the top bar shows in place of a status bar: the time and date as text, and the battery.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SystemStatus {
+    pub clock: String,
+    /// Charge, 0 to 100, when the device says.
+    pub battery: Option<u8>,
+    pub charging: bool,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UiState {
@@ -362,6 +371,9 @@ pub struct UiState {
     /// does with a keyboard. Not saved.
     #[serde(skip)]
     pub select_mode: bool,
+    /// The time and battery a host with no system status bar of its own (iPad, which hides it) draws in the top bar.
+    #[serde(skip)]
+    pub system_status: Option<SystemStatus>,
     /// The text of the Keywords panel's painter box: the keyword Enable Painting paints.
     #[serde(skip)]
     pub keyword_painter_text: String,
@@ -689,6 +701,7 @@ impl Default for UiState {
             second_window: false,
             keyword_painter: None,
             select_mode: false,
+            system_status: None,
             keyword_painter_text: String::new(),
             keywording_view: KeywordingView::default(),
             keyword_chips_all: None,
