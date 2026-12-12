@@ -62,7 +62,7 @@ mod swift {
         );
         pub fn photolight_finish_native_slider_frame();
         pub safe fn photolight_attach_hover() -> bool;
-        pub safe fn photolight_set_numeric_keyboard(numeric: bool) -> bool;
+        pub safe fn photolight_set_numeric_keyboard(numeric: bool, x: f32, y: f32, width: f32, height: f32) -> bool;
         pub safe fn photolight_low_memory_state() -> i32;
         pub safe fn photolight_save_low_memory(on: bool);
         pub safe fn photolight_ask_low_memory() -> bool;
@@ -193,13 +193,14 @@ pub fn safe_area() -> Option<egui::epaint::MarginF32> {
     None
 }
 
-/// Ask for the number pad (true) or the full keyboard (false). False means the view is not ready: try again later.
-pub fn set_numeric_keyboard(numeric: bool) -> bool {
+/// Show the number pad beside `field` (x, y, width, height in window points) while `numeric`, and take
+/// it away otherwise. False means the view is not ready: try again later.
+pub fn set_numeric_keyboard(numeric: bool, field: [f32; 4]) -> bool {
     #[cfg(target_os = "ios")]
-    return swift::photolight_set_numeric_keyboard(numeric);
+    return swift::photolight_set_numeric_keyboard(numeric, field[0], field[1], field[2], field[3]);
     #[cfg(not(target_os = "ios"))]
     {
-        let _ = numeric;
+        let _ = (numeric, field);
         true
     }
 }

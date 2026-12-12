@@ -27,7 +27,7 @@ struct PhotoLightHost {
     /// Whether the text field being edited takes a number, decided once per edit, and whether the
     /// number pad is what Swift was last told to show (false until the view could be told).
     numeric_context: Option<((egui::Id, u64), bool)>,
-    numeric_keyboard: Option<bool>,
+    numeric_keyboard: Option<(bool, [i32; 4])>,
     /// Low-memory mode: the value last seen (a change counts as the person having chosen), whether
     /// the first-launch question is settled or showing, and what the app icon's action says.
     low_memory_seen: bool,
@@ -70,6 +70,10 @@ impl PhotoLightHost {
         if let Some(on) = native::take_low_memory_answer() {
             self.app.ui.settings.low_memory = on;
             self.low_memory_asking = false;
+            // either answer settles the question: "Not Now" must not bring it back
+            self.low_memory_settled = true;
+            self.low_memory_seen = on;
+            native::save_low_memory(on);
         }
         if native::take_low_memory_toggle() {
             let on = !self.app.ui.settings.low_memory;
@@ -102,6 +106,12 @@ impl PhotoLightHost {
     /// Show the number pad while a number field is being edited, the full keyboard otherwise.
     fn update_keyboard(&mut self, ctx: &egui::Context) {
         let ime = ctx.output(|output| output.ime.clone());
+        // where the number being edited is, in window points, to float the pad beside it
+        let zoom = ctx.zoom_factor();
+        let field = ime.as_ref().map_or([0.0; 4], |ime| {
+            let r = ime.rect;
+            [r.min.x * zoom, r.min.y * zoom, r.width() * zoom, r.height() * zoom]
+        });
         let numeric = match ime {
             None => {
                 self.numeric_context = None;
@@ -123,8 +133,9 @@ impl PhotoLightHost {
                 }
             }
         };
-        if self.numeric_keyboard != Some(numeric) && native::set_numeric_keyboard(numeric) {
-            self.numeric_keyboard = Some(numeric);
+        let want = (numeric, if numeric { field.map(|v| v.round() as i32) } else { [0; 4] });
+        if self.numeric_keyboard != Some(want) && native::set_numeric_keyboard(numeric, field) {
+            self.numeric_keyboard = Some(want);
         }
     }
 }

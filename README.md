@@ -106,7 +106,7 @@ To turn it on (steps from the GetMoreRam README):
 This only enlarges the memory iPadOS lets the app use. It does not make PhotoLight use less.
 
 **Low-memory mode (base and older iPads).** On an iPad with little RAM, turn on Low-memory mode. It runs exports and
-the other batch jobs one photo at a time and keeps the caches under 512 MB, so iPadOS is less likely to close the app. It is
+the other batch jobs one photo at a time and keeps the caches under 1 GB, so iPadOS is less likely to close the app. It is
 slower, and it does not need GetMoreRam. PhotoLight asks about it once, the first time it starts (after the tour). You can
 change it later in either of two places:
 

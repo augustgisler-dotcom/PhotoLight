@@ -50,7 +50,7 @@ pub(super) fn performance_tab(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &To
     hint(
         ui,
         t,
-        "Exports and other batch work run one photo at a time, and the caches stay under 512 MB. Slower, but far less likely to be closed for using too much memory on an iPad with little RAM.",
+        "Exports and other batch work run one photo at a time, and the caches stay under 1 GB. Slower, but far less likely to be closed for using too much memory on an iPad with little RAM.",
     );
     row(ui, t, crate::i18n::tr("Memory for caches"), |ui| {
         let auto = crate::i18n::tr_format!("Automatic ({} MB)", lightcraft_engine::memory::default_budget() >> 20);

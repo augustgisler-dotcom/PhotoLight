@@ -61,7 +61,7 @@ static BUDGET: AtomicUsize = AtomicUsize::new(0);
 static LOW_MEMORY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The cache budget (MB) low-memory mode keeps the caches to, whatever else is chosen.
-pub const LOW_MEMORY_BUDGET_MB: usize = 512;
+pub const LOW_MEMORY_BUDGET_MB: usize = 1024;
 
 /// Low-memory mode, for devices with little RAM: exports and the other batch work run one photo at
 /// a time ([`crate::export::export_parallelism`]). The caches' budget is the caller's to lower

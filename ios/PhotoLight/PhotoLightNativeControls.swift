@@ -216,12 +216,15 @@ private func photolightKeyboardDone()
 private var photoLightNumericKeyboard = false
 private var photoLightKeyboardHooked = false
 
-/// The small number pad shown in place of the keyboard while a number is edited: digits, a decimal
-/// point, a minus, Delete and Done. Keys type into the view like the keyboard would.
-private final class PhotoLightNumberPad: UIInputView, UIInputViewAudioFeedback {
+/// A small number pad that floats beside the number being edited, with a pointer at it: digits, a
+/// decimal point, a minus, Delete and Done. Keys type into winit's view as the keyboard would.
+private final class PhotoLightNumberPad: UIView, UIInputViewAudioFeedback {
     weak var target: UIView?
     var enableInputClicksWhenVisible: Bool { true }
 
+    private let arrow = UIView()
+    private static let size = CGSize(width: 304, height: 256)
+    private static let color = UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.18, alpha: 1) : UIColor(white: 0.97, alpha: 1) }
     private static let rows: [[String]] = [
         ["7", "8", "9", "\u{232B}"],
         ["4", "5", "6", "\u{2212}"],
@@ -230,13 +233,26 @@ private final class PhotoLightNumberPad: UIInputView, UIInputViewAudioFeedback {
     ]
 
     init() {
-        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 250), inputViewStyle: .keyboard)
-        allowsSelfSizing = true
+        super.init(frame: CGRect(origin: .zero, size: PhotoLightNumberPad.size))
+        backgroundColor = PhotoLightNumberPad.color
+        layer.cornerRadius = 16
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.35
+        layer.shadowRadius = 14
+        layer.shadowOffset = CGSize(width: 0, height: 4)
+
+        arrow.backgroundColor = PhotoLightNumberPad.color
+        arrow.bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+        arrow.layer.cornerRadius = 2
+        arrow.transform = CGAffineTransform(rotationAngle: .pi / 4)
+        addSubview(arrow)
+
         let grid = UIStackView()
         grid.axis = .vertical
         grid.distribution = .fillEqually
         grid.spacing = 8
-        grid.translatesAutoresizingMaskIntoConstraints = false
+        grid.frame = bounds.insetBy(dx: 12, dy: 12)
+        grid.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         for row in PhotoLightNumberPad.rows {
             let line = UIStackView()
             line.axis = .horizontal
@@ -248,31 +264,54 @@ private final class PhotoLightNumberPad: UIInputView, UIInputViewAudioFeedback {
             grid.addArrangedSubview(line)
         }
         addSubview(grid)
-        // a compact pad in the middle, not a keyboard-wide row of wide keys
-        let width = grid.widthAnchor.constraint(equalToConstant: 340)
-        width.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            grid.centerXAnchor.constraint(equalTo: centerXAnchor),
-            grid.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            grid.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
-            grid.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 8),
-            grid.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
-            width,
-            heightAnchor.constraint(equalToConstant: 250),
-        ])
     }
 
     required init?(coder: NSCoder) { nil }
 
+    /// Put the pad beside `field` (the number being edited, in window points): left of it for a field
+    /// in a right-hand panel, else below it, else above, with its pointer on the field.
+    func place(field: CGRect, in window: UIWindow) {
+        let size = PhotoLightNumberPad.size
+        let width = window.bounds.width
+        let height = window.bounds.height
+        let gap: CGFloat = 14
+        enum Side { case left, below, above }
+        var side = Side.below
+        var origin = CGPoint.zero
+        if field.midX > width * 0.55 && field.minX - size.width - gap >= 8 {
+            side = .left
+            origin = CGPoint(x: field.minX - size.width - gap, y: field.midY - size.height / 2)
+        } else if field.maxY + gap + size.height <= height - 8 {
+            origin = CGPoint(x: field.midX - size.width / 2, y: field.maxY + gap)
+        } else {
+            side = .above
+            origin = CGPoint(x: field.midX - size.width / 2, y: field.minY - gap - size.height)
+        }
+        origin.x = min(max(origin.x, 8), max(8, width - size.width - 8))
+        origin.y = min(max(origin.y, 8), max(8, height - size.height - 8))
+        frame = CGRect(origin: origin, size: size)
+        switch side {
+        case .left:
+            arrow.center = CGPoint(x: size.width, y: min(max(field.midY - origin.y, 28), size.height - 28))
+        case .below:
+            arrow.center = CGPoint(x: min(max(field.midX - origin.x, 28), size.width - 28), y: 0)
+        case .above:
+            arrow.center = CGPoint(x: min(max(field.midX - origin.x, 28), size.width - 28), y: size.height)
+        }
+    }
+
     private func makeKey(_ title: String) -> UIButton {
+        let done = title == "Done"
         var config = UIButton.Configuration.filled()
         config.title = title
-        config.baseBackgroundColor = title == "Done" ? .tintColor : .secondarySystemFill
-        config.baseForegroundColor = title == "Done" ? .white : .label
+        config.baseBackgroundColor = done ? .tintColor : .secondarySystemFill
+        config.baseForegroundColor = done ? .white : .label
         config.cornerStyle = .medium
+        config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 2, bottom: 0, trailing: 2)
+        config.titleLineBreakMode = .byClipping
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
-            attributes.font = UIFont.systemFont(ofSize: 24, weight: .regular)
+            attributes.font = UIFont.systemFont(ofSize: done ? 16 : 24, weight: done ? .semibold : .regular)
             return attributes
         }
         let button = UIButton(configuration: config)
@@ -293,29 +332,38 @@ private final class PhotoLightNumberPad: UIInputView, UIInputViewAudioFeedback {
 }
 
 private let photoLightNumberPad = PhotoLightNumberPad()
+/// An input view with nothing in it: the keyboard stays down while the number pad is up.
+private let photoLightNoKeyboard = UIView(frame: .zero)
 
 private func photoLightTextView() -> UIView? {
     photoLightKeyWindow()?.rootViewController?.view
 }
 
-/// Show the number pad instead of the keyboard while a number is being edited. winit's view has no
-/// input view of its own, so one is added to its class. Returns false until that has been possible;
-/// call again on a later frame.
+/// Show the number pad beside the number being edited (the rectangle, in window points), and no
+/// keyboard, while `numeric`; take both away otherwise. winit's view has no input view of its own, so
+/// one is added to its class. Returns false until that has been possible; call again on a later frame.
 @_cdecl("photolight_set_numeric_keyboard")
-public func photoLightSetNumericKeyboard(_ numeric: Bool) -> Bool {
-    guard let view = photoLightTextView() else { return false }
+public func photoLightSetNumericKeyboard(_ numeric: Bool, _ x: Float, _ y: Float, _ width: Float, _ height: Float) -> Bool {
+    guard let view = photoLightTextView(), let window = photoLightKeyWindow() else { return false }
     if !photoLightKeyboardHooked {
         guard let viewClass = object_getClass(view) else { return false }
-        let padBlock: @convention(block) (AnyObject) -> AnyObject? = { _ in
-            photoLightNumericKeyboard ? photoLightNumberPad : nil
+        let inputBlock: @convention(block) (AnyObject) -> AnyObject? = { _ in
+            photoLightNumericKeyboard ? photoLightNoKeyboard : nil
         }
-        _ = class_addMethod(viewClass, #selector(getter: UIResponder.inputView), imp_implementationWithBlock(padBlock as Any), "@@:")
+        _ = class_addMethod(viewClass, #selector(getter: UIResponder.inputView), imp_implementationWithBlock(inputBlock as Any), "@@:")
         photoLightKeyboardHooked = true
     }
     photoLightNumberPad.target = view
     if photoLightNumericKeyboard != numeric {
         photoLightNumericKeyboard = numeric
         if view.isFirstResponder { view.reloadInputViews() }
+    }
+    if numeric {
+        photoLightNumberPad.place(field: CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(width), height: CGFloat(height)), in: window)
+        if photoLightNumberPad.superview !== window { window.addSubview(photoLightNumberPad) }
+        window.bringSubviewToFront(photoLightNumberPad)
+    } else {
+        photoLightNumberPad.removeFromSuperview()
     }
     return true
 }
