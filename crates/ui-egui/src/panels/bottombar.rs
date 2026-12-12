@@ -37,36 +37,41 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             let compact_zoom = full.width() < 360.0;
             let right_start = right_side(app, ui, full, compact_zoom);
             let left_rect = Rect::from_min_max(full.min, pos2((right_start - 12.0).max(full.left()), full.bottom()));
+            // Sort and Select are for the grids; in Detail and the rest they only take the room the rating pill needs
+            let grid_tools = matches!(app.ui.view, ViewMode::PhotoGrid | ViewMode::SquareGrid);
+            let left_need = if grid_tools { WIDE_LEFT_W } else { MODES_LEFT_W };
             let mut left_ui = ui.new_child(egui::UiBuilder::new().max_rect(left_rect));
             let left_end = left_ui
                 .horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    if left_rect.width() >= WIDE_LEFT_W + PILL_W + 24.0 {
+                    if left_rect.width() >= left_need + PILL_W + 24.0 {
                         for &(id, icon, mode, tip) in VIEW_MODES {
                             if icon_button(ui, id, icon, vec2(32.0, 32.0), app.ui.view == mode, true, tip).clicked() {
                                 let _ = app.run(&format!("view.{id}"), json!({}));
                             }
                         }
-                        ui.add_space(10.0);
-                        // a rule of its own size: one that fills its row would take part in sizing the row
-                        let (rule, _) = ui.allocate_exact_size(vec2(1.0, 22.0), egui::Sense::hover());
-                        Divider::vertical().id_salt("view-sort-rule").show_at(ui, rule);
-                        ui.add_space(10.0);
-                        let sort = icon_button(ui, "sort", Icon::Sort, vec2(30.0, 30.0), false, true, "Sort");
-                        let sort_enabled = ui.is_enabled();
-                        sort_menu(app, ui, &sort.response, sort_enabled);
-                        ui.add_space(6.0);
-                        let select = icon_button(
-                            ui,
-                            "selectMode",
-                            Icon::Check,
-                            vec2(30.0, 30.0),
-                            app.ui.select_mode,
-                            true,
-                            "Select (tap photos to add or remove them)",
-                        );
-                        if select.clicked() {
-                            app.ui.select_mode = !app.ui.select_mode;
+                        if grid_tools {
+                            ui.add_space(10.0);
+                            // a rule of its own size: one that fills its row would take part in sizing the row
+                            let (rule, _) = ui.allocate_exact_size(vec2(1.0, 22.0), egui::Sense::hover());
+                            Divider::vertical().id_salt("view-sort-rule").show_at(ui, rule);
+                            ui.add_space(10.0);
+                            let sort = icon_button(ui, "sort", Icon::Sort, vec2(30.0, 30.0), false, true, "Sort");
+                            let sort_enabled = ui.is_enabled();
+                            sort_menu(app, ui, &sort.response, sort_enabled);
+                            ui.add_space(6.0);
+                            let select = icon_button(
+                                ui,
+                                "selectMode",
+                                Icon::Check,
+                                vec2(30.0, 30.0),
+                                app.ui.select_mode,
+                                true,
+                                "Select (tap photos to add or remove them)",
+                            );
+                            if select.clicked() {
+                                app.ui.select_mode = !app.ui.select_mode;
+                            }
                         }
                     } else {
                         let current_icon = VIEW_MODES.iter().find(|(_, _, mode, _)| *mode == app.ui.view).map_or(Icon::More, |(_, icon, _, _)| *icon);
@@ -79,17 +84,19 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
                         );
                         let sort_enabled = ui.is_enabled();
                         view_menu(app, ui, &more.response, compact_zoom, sort_enabled);
-                        let select = icon_button(
-                            ui,
-                            "selectMode",
-                            Icon::Check,
-                            vec2(30.0, 30.0),
-                            app.ui.select_mode,
-                            true,
-                            "Select (tap photos to add or remove them)",
-                        );
-                        if select.clicked() {
-                            app.ui.select_mode = !app.ui.select_mode;
+                        if grid_tools {
+                            let select = icon_button(
+                                ui,
+                                "selectMode",
+                                Icon::Check,
+                                vec2(30.0, 30.0),
+                                app.ui.select_mode,
+                                true,
+                                "Select (tap photos to add or remove them)",
+                            );
+                            if select.clicked() {
+                                app.ui.select_mode = !app.ui.select_mode;
+                            }
                         }
                     }
                 })
@@ -108,6 +115,8 @@ const PILL_W: f32 = 208.0;
 /// With less than this and the rating pill's room besides, the modes fold into the View menu, so the pill is never
 /// the one that gives way (it vanished when the zoom controls, which are wider zoomed in, took the room).
 const WIDE_LEFT_W: f32 = 352.0;
+/// The same with the view modes alone (Sort and Select only make sense for a grid).
+const MODES_LEFT_W: f32 = 252.0;
 
 /// The rating/flag pill and copy/paste settings, between `from` and `to` (the side groups): the
 /// copy buttons go first when there is no room (they are in the Edit menu too), then the pill.
