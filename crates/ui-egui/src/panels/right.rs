@@ -87,7 +87,11 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
         }
         // a finger turning a colour wheel does not also scroll the panel
         if super::edit::wheel_finger_down(ui.ctx()) {
-            area = area.enable_scrolling(false);
+            area = area.scroll_source(egui::scroll_area::ScrollSource {
+                scroll_bar: true,
+                drag: egui::scroll_area::DragScroll::Never,
+                mouse_wheel: true,
+            });
         }
         // (where the pass starts: by its end egui may have pulled a shrunken panel's offset back)
         let area_id = ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(AREA)));
