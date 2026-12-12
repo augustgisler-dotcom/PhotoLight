@@ -312,9 +312,10 @@ fn wheel_touch(app: &mut LightcraftApp, ui: &egui::Ui, key: &str, r: Rect, label
             _ => {}
         }
     }
-    ui.data_mut(|m| match finger {
-        Some(touch) => m.insert_temp(id, touch),
-        None => {
+    ui.data_mut(|m| {
+        if let Some(touch) = finger {
+            m.insert_temp(id, touch);
+        } else {
             m.remove::<egui::TouchId>(id);
         }
     });
