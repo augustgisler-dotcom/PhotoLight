@@ -442,18 +442,12 @@ private let photoLightTimeFormatter: DateFormatter = {
     return formatter
 }()
 
-private let photoLightDateFormatter: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
-    return formatter
-}()
-
-/// The time and date for the top bar, in the person's own style (12 or 24 hour), as UTF-8 into the
+/// The time for the top bar, in the person's own style (12 or 24 hour), as UTF-8 into the
 /// buffer; returns how many bytes were written.
 @_cdecl("photolight_status_text")
 public func photoLightStatusText(_ buffer: UnsafeMutablePointer<UInt8>, _ capacity: Int32) -> Int32 {
     let now = Date()
-    let text = photoLightTimeFormatter.string(from: now) + "  " + photoLightDateFormatter.string(from: now)
+    let text = photoLightTimeFormatter.string(from: now)
     let bytes = Array(text.utf8)
     let count = min(bytes.count, Int(capacity))
     for index in 0..<count { buffer[index] = bytes[index] }
