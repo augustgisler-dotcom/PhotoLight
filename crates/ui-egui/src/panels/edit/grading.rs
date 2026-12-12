@@ -274,6 +274,13 @@ fn grading_wheel(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &DevelopSettings
     wheel_eye(app, ui, photo, i, key, eye, hovering);
 }
 
+const FINGER_DOWN: &str = "wheelFingerDown";
+
+/// Whether a finger is on a colour wheel now: the panel it is in holds still while it turns it.
+pub(crate) fn wheel_finger_down(ctx: &egui::Context) -> bool {
+    ctx.data(|m| m.get_temp::<bool>(egui::Id::unique(FINGER_DOWN))).unwrap_or(false) && ctx.input(|i| i.pointer.any_down())
+}
+
 fn label_for_touch(label: &str) -> String {
     crate::i18n::tr_format!("{label} Grading", label = crate::i18n::tr(label))
 }
@@ -312,6 +319,8 @@ fn wheel_touch(app: &mut LightcraftApp, ui: &egui::Ui, key: &str, r: Rect, label
             _ => {}
         }
     }
+    // (a flag the panel's scroll area reads next frame, so the finger does not also scroll it)
+    ui.data_mut(|m| m.insert_temp(egui::Id::unique(FINGER_DOWN), finger.is_some()));
     ui.data_mut(|m| {
         if let Some(touch) = finger {
             m.insert_temp(id, touch);

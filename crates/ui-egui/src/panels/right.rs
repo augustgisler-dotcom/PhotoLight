@@ -85,6 +85,10 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
         if let Some(offset) = held {
             area = area.vertical_scroll_offset(offset);
         }
+        // a finger turning a colour wheel does not also scroll the panel
+        if super::edit::wheel_finger_down(ui.ctx()) {
+            area = area.enable_scrolling(false);
+        }
         // (where the pass starts: by its end egui may have pulled a shrunken panel's offset back)
         let area_id = ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(AREA)));
         let ended = ui.data(|d| d.get_temp::<f32>(egui::Id::unique(ENDED)));
