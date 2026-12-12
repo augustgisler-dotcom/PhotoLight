@@ -50,6 +50,15 @@
       },
       "versions": [
         {
+          "version": "0.23.0",
+          "buildVersion": "69",
+          "date": "2026-12-12T03:42:33Z",
+          "downloadURL": "https://github.com/augustgisler-dotcom/PhotoLight/releases/download/v0.23.0-build69/PhotoLight-unsigned.ipa",
+          "size": 44970341,
+          "minOSVersion": "16.0",
+          "localizedDescription": "PhotoLight 0.23.0"
+        },
+        {
           "version": "0.22.0",
           "buildVersion": "67",
           "date": "2026-12-12T03:18:14Z",
