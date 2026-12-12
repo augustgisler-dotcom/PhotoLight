@@ -41,7 +41,7 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
             let left_end = left_ui
                 .horizontal_centered(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    if left_rect.width() >= 270.0 {
+                    if left_rect.width() >= WIDE_LEFT_W + PILL_W + 24.0 {
                         for &(id, icon, mode, tip) in VIEW_MODES {
                             if icon_button(ui, id, icon, vec2(32.0, 32.0), app.ui.view == mode, true, tip).clicked() {
                                 let _ = app.run(&format!("view.{id}"), json!({}));
@@ -56,7 +56,15 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
                         let sort_enabled = ui.is_enabled();
                         sort_menu(app, ui, &sort.response, sort_enabled);
                         ui.add_space(6.0);
-                        let select = icon_button(ui, "selectMode", Icon::Check, vec2(30.0, 30.0), app.ui.select_mode, true, "Select (tap photos to add or remove them)");
+                        let select = icon_button(
+                            ui,
+                            "selectMode",
+                            Icon::Check,
+                            vec2(30.0, 30.0),
+                            app.ui.select_mode,
+                            true,
+                            "Select (tap photos to add or remove them)",
+                        );
                         if select.clicked() {
                             app.ui.select_mode = !app.ui.select_mode;
                         }
@@ -71,6 +79,18 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
                         );
                         let sort_enabled = ui.is_enabled();
                         view_menu(app, ui, &more.response, compact_zoom, sort_enabled);
+                        let select = icon_button(
+                            ui,
+                            "selectMode",
+                            Icon::Check,
+                            vec2(30.0, 30.0),
+                            app.ui.select_mode,
+                            true,
+                            "Select (tap photos to add or remove them)",
+                        );
+                        if select.clicked() {
+                            app.ui.select_mode = !app.ui.select_mode;
+                        }
                     }
                 })
                 .response
@@ -83,6 +103,11 @@ pub fn show(app: &mut LightcraftApp, ui: &mut egui::Ui) {
 /// Five 19-point stars, three 22-point flags, seven 3-point gaps, a 6-point group gap
 /// and 10-point padding at both ends.
 const PILL_W: f32 = 208.0;
+
+/// The width of the left group with every view mode, the divider, Sort and Select (a little over what they take).
+/// With less than this and the rating pill's room besides, the modes fold into the View menu, so the pill is never
+/// the one that gives way (it vanished when the zoom controls, which are wider zoomed in, took the room).
+const WIDE_LEFT_W: f32 = 352.0;
 
 /// The rating/flag pill and copy/paste settings, between `from` and `to` (the side groups): the
 /// copy buttons go first when there is no room (they are in the Edit menu too), then the pill.
