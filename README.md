@@ -125,7 +125,7 @@ desktop.
   control channel and the web build) are not part of the iPad app.
 - Some text in the first-run tour still describes the desktop app, such as keyboard shortcuts.
 
-Bug reports are welcome: open an issue and say which iPad, which iPadOS version and which camera's raw files.
+Bug reports are welcome: open an issue and say which iPad, which iPadOS version and which camera's raw files. Feel free to fix it yourself if you know how.
 
 
 ## Support PhotoLight
@@ -186,4 +186,4 @@ It is an independent port and is not an official ArtCraft product. The ArtCraft 
 [`docs/brand/`](docs/brand/) are trademarks of the ArtCraft Team and are not covered by this license; this README does
 not use them.
 
-The photographs in the screenshots are the author's own.
+The photographs in the screenshots are my own.
