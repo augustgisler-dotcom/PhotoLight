@@ -192,6 +192,10 @@ fn grading_wheel(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &DevelopSettings
     // puck as it is at that moment.
     let grab_id = egui::Id::unique(("wheelGrab", key));
     let mods = ui.input(|i| WheelMods::from_modifiers(i.modifiers));
+    // A finger (iPad) is read from its own touch events, not from the pointer a touch is turned into:
+    // that pointer is the one the desktop drag capture below is built for, and it does not set a wheel.
+    let touch_busy = wheel_input && target.is_some() && wheel_touch(app, ui, key, r, &label_for_touch(label));
+    let wheel_input = wheel_input && !touch_busy;
     let pointer = if wheel_input { wheel_pointer(ui, &resp) } else { None };
     let grab = match pointer {
         Some(q) if resp.dragged() || resp.clicked() => {
@@ -268,6 +272,63 @@ fn grading_wheel(app: &mut LightcraftApp, ui: &mut egui::Ui, d: &DevelopSettings
     // Always mounted for natural Tab reach; the glyph reveals on hover, hidden
     // preview state, or focus. No native eye click owner remains underneath it.
     wheel_eye(app, ui, photo, i, key, eye, hovering);
+}
+
+fn label_for_touch(label: &str) -> String {
+    crate::i18n::tr_format!("{label} Grading", label = crate::i18n::tr(label))
+}
+
+/// The one finger on a wheel, from the touch events: it sets the hue and saturation under it as it
+/// goes (no modifiers, as there are none on a touch screen), in one interaction from touch to lift.
+/// True when a finger is on the wheel, or was lifted from it this frame, so the pointer a touch is also
+/// turned into leaves the wheel alone.
+fn wheel_touch(app: &mut LightcraftApp, ui: &egui::Ui, key: &str, r: Rect, label: &str) -> bool {
+    let (c, rad) = (r.center(), r.width() / 2.0);
+    // as in `grading_wheel`: the corners (eye, readout) count as the wheel
+    let zone = r.expand(10.0);
+    let eye = Rect::from_center_size(r.left_bottom() + vec2(2.0, -2.0), vec2(16.0, 16.0));
+    let id = egui::Id::unique(("wheelTouch", key));
+    let mut finger = ui.data(|m| m.get_temp::<egui::TouchId>(id));
+    let (mut began, mut latest, mut finished) = (false, None, false);
+    let events = ui.input(|i| i.events.clone());
+    for event in &events {
+        let egui::Event::Touch { phase, pos, id: touch, .. } = event else { continue };
+        match phase {
+            egui::TouchPhase::Start if finger.is_none() && zone.contains(*pos) && !eye.contains(*pos) => {
+                finger = Some(*touch);
+                began = true;
+                latest = Some(*pos);
+            }
+            egui::TouchPhase::Move if finger == Some(*touch) => latest = Some(*pos),
+            egui::TouchPhase::End if finger == Some(*touch) => {
+                latest = Some(*pos);
+                finished = true;
+                finger = None;
+            }
+            egui::TouchPhase::Cancel if finger == Some(*touch) => {
+                finished = true;
+                finger = None;
+            }
+            _ => {}
+        }
+    }
+    ui.data_mut(|m| match finger {
+        Some(touch) => m.insert_temp(id, touch),
+        None => {
+            m.remove::<egui::TouchId>(id);
+        }
+    });
+    if began {
+        let _ = app.run("develop.beginInteraction", json!({"label": label}));
+    }
+    if let Some(q) = latest {
+        let (hue, sat) = wheel_pick(q - c, rad, None);
+        let _ = app.run("develop.set", json!({"values": {format!("grading.{key}.hue"): hue.round(), format!("grading.{key}.sat"): sat.round()}}));
+    }
+    if finished {
+        let _ = app.run("develop.endInteraction", json!({}));
+    }
+    finger.is_some() || finished || began
 }
 
 /// A wheel's modifier state. Shift keeps the hue, Cmd/Ctrl the saturation (Shift wins when both
