@@ -28,6 +28,12 @@ struct PhotoLightHost {
     /// number pad is what Swift was last told to show (false until the view could be told).
     numeric_context: Option<((egui::Id, u64), bool)>,
     numeric_keyboard: Option<bool>,
+    /// Low-memory mode: the value last seen (a change counts as the person having chosen), whether
+    /// the first-launch question is settled or showing, and what the app icon's action says.
+    low_memory_seen: bool,
+    low_memory_settled: bool,
+    low_memory_asking: bool,
+    shortcut_for: Option<bool>,
 }
 
 /// A file iPadOS dropped on the app, in the form egui's own drops take.
@@ -59,6 +65,40 @@ fn is_numeric_text(text: &str) -> bool {
 }
 
 impl PhotoLightHost {
+    /// Low-memory mode: the first-launch question, the icon's quick action, and keeping the choice.
+    fn sync_low_memory(&mut self, ctx: &egui::Context) {
+        if let Some(on) = native::take_low_memory_answer() {
+            self.app.ui.settings.low_memory = on;
+            self.low_memory_asking = false;
+        }
+        if native::take_low_memory_toggle() {
+            let on = !self.app.ui.settings.low_memory;
+            self.app.ui.settings.low_memory = on;
+            self.app.toast(ctx, if on { "Low-Memory Mode On" } else { "Low-Memory Mode Off" });
+        }
+        let on = self.app.ui.settings.low_memory;
+        if on != self.low_memory_seen {
+            // a change from anywhere (the question, Settings, the icon) is a choice, and is kept
+            self.low_memory_seen = on;
+            self.low_memory_settled = true;
+            native::save_low_memory(on);
+        }
+        if self.shortcut_for != Some(on) {
+            native::update_shortcut(on);
+            self.shortcut_for = Some(on);
+        }
+        // Ask once, after the tour and any other dialog, so the question is never stacked on one.
+        if !self.low_memory_settled
+            && !self.low_memory_asking
+            && self.app.ui.dialog.is_none()
+            && self.app.library_problem.is_none()
+            && self.app.ui.seen_version.is_some()
+            && native::ask_low_memory()
+        {
+            self.low_memory_asking = true;
+        }
+    }
+
     /// Show the number pad while a number field is being edited, the full keyboard otherwise.
     fn update_keyboard(&mut self, ctx: &egui::Context) {
         let ime = ctx.output(|output| output.ime.clone());
@@ -156,6 +196,7 @@ impl eframe::App for PhotoLightHost {
         // touches no row took (its panel is not shown) do not wait for the next one
         lightcraft_ui_egui::widgets::discard_native_slider_events(ui.ctx());
         self.update_keyboard(ui.ctx());
+        self.sync_low_memory(ui.ctx());
         if !self.accepts_drops {
             self.accepts_drops = native::attach_drop();
         }
@@ -204,6 +245,8 @@ pub extern "C" fn start_winit_app() {
             let seen_version = native::seen_version();
             let mut app = LightcraftApp::new(session, services());
             app.ui.seen_version = seen_version.clone();
+            let low_memory = native::low_memory_state();
+            app.ui.settings.low_memory = low_memory.unwrap_or(false);
             app.library_problem = problem;
             app.try_install_framework(&cc.egui_ctx)?;
             Ok(Box::new(PhotoLightHost {
@@ -214,6 +257,10 @@ pub extern "C" fn start_winit_app() {
                 safe_area_hooked: false,
                 numeric_context: None,
                 numeric_keyboard: None,
+                low_memory_seen: low_memory.unwrap_or(false),
+                low_memory_settled: low_memory.is_some(),
+                low_memory_asking: false,
+                shortcut_for: None,
             }))
         }),
     );

@@ -46,6 +46,12 @@ pub(super) fn performance_tab(app: &mut LightcraftApp, ui: &mut egui::Ui, t: &To
             "Automatic renders the Detail view at the size it is shown, up to the photo's own pixels. Choose a size to cap it: smaller is faster.",
         ),
     );
+    check(ui, "settings.lowMemory", &mut app.ui.settings.low_memory, "Low-memory mode");
+    hint(
+        ui,
+        t,
+        "Exports and other batch work run one photo at a time, and the caches stay under 512 MB. Slower, but far less likely to be closed for using too much memory on an iPad with little RAM.",
+    );
     row(ui, t, crate::i18n::tr("Memory for caches"), |ui| {
         let auto = crate::i18n::tr_format!("Automatic ({} MB)", lightcraft_engine::memory::default_budget() >> 20);
         let opts = [(0u32, auto.as_str()), (512, "512 MB"), (1024, "1 GB"), (2048, "2 GB"), (4096, "4 GB")];

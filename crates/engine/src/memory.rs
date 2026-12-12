@@ -58,6 +58,22 @@ pub(crate) fn total_ram() -> Option<usize> {
 }
 
 static BUDGET: AtomicUsize = AtomicUsize::new(0);
+static LOW_MEMORY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The cache budget (MB) low-memory mode keeps the caches to, whatever else is chosen.
+pub const LOW_MEMORY_BUDGET_MB: usize = 512;
+
+/// Low-memory mode, for devices with little RAM: exports and the other batch work run one photo at
+/// a time ([`crate::export::export_parallelism`]). The caches' budget is the caller's to lower
+/// (see [`LOW_MEMORY_BUDGET_MB`]), since the budget is a setting of its own.
+pub fn set_low_memory(on: bool) {
+    LOW_MEMORY.store(on, Ordering::Relaxed);
+}
+
+/// Whether low-memory mode is on.
+pub fn low_memory() -> bool {
+    LOW_MEMORY.load(Ordering::Relaxed)
+}
 
 /// The current budget (bytes).
 pub fn budget() -> usize {

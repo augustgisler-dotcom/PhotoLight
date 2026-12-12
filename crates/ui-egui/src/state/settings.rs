@@ -125,6 +125,9 @@ pub struct AppSettings {
     /// Look for a newer release once the window is up (Settings ▸ General ▸ Startup; the
     /// `--no-update-check` flag turns it off for that run). The web build never checks.
     pub check_for_updates_at_start: bool,
+    /// Low-memory mode (Settings ▸ Performance): exports and other batch work run one photo at a
+    /// time and the caches stay small, for iPads with little RAM.
+    pub low_memory: bool,
     /// Ask before moving photos to Recently Deleted. Saved under a new key: earlier versions saved
     /// `confirmDelete: false` by default (#1239).
     #[serde(rename = "askBeforeDelete")]
@@ -237,6 +240,7 @@ impl Default for AppSettings {
             at_launch: LaunchLibrary::Last,
             startup_view: StartupView::Last,
             check_for_updates_at_start: true,
+            low_memory: false,
             confirm_delete: true,
             ask_before_move: true,
             close_dialogs_outside: false,

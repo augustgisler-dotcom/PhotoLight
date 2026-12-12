@@ -410,6 +410,8 @@ pub struct LightcraftApp {
     pub(crate) disk_notice: Option<(u64, String)>,
     /// The memory budget setting last applied (MB, 0 = automatic).
     memory_applied: Option<u32>,
+    /// Low-memory mode as last applied.
+    low_memory_applied: Option<bool>,
     /// The hot pixel limit last applied (percent).
     hot_pixels_applied: Option<f32>,
     /// The display profile setting last applied (`app.displayProfile`).

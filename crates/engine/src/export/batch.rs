@@ -29,9 +29,9 @@ pub fn run_batch(
 
 /// How many photos of a batch of `n` render side by side. Each render already spreads its rows
 /// over every core; the others fill the cores while it decodes, encodes or waits for the GPU.
-/// One on wasm32 (no threads).
+/// One on wasm32 (no threads) and in low-memory mode ([`crate::memory::set_low_memory`]).
 pub fn export_parallelism(n: usize) -> usize {
-    if cfg!(target_arch = "wasm32") {
+    if cfg!(target_arch = "wasm32") || crate::memory::low_memory() {
         return 1;
     }
     let cores = std::thread::available_parallelism().map_or(1, |c| c.get());

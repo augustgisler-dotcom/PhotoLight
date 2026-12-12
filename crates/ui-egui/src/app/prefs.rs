@@ -65,9 +65,18 @@ impl LightcraftApp {
             }
         }
         let mb = self.ui.settings.memory_mb;
+        let low = self.ui.settings.low_memory;
+        let low_changed = self.low_memory_applied != Some(low);
+        if low_changed {
+            self.low_memory_applied = Some(low);
+            lightcraft_engine::memory::set_low_memory(low);
+        }
         // automatic at startup: leave the engine's default alone
-        if self.memory_applied != Some(mb) && (mb > 0 || self.memory_applied.is_some()) {
-            let mb = if mb == 0 { (lightcraft_engine::memory::default_budget() >> 20) as u32 } else { mb };
+        if (self.memory_applied != Some(mb) && (mb > 0 || self.memory_applied.is_some())) || (low_changed && (low || self.memory_applied.is_some())) {
+            let mut mb = if mb == 0 { (lightcraft_engine::memory::default_budget() >> 20) as u32 } else { mb };
+            if low {
+                mb = mb.min(lightcraft_engine::memory::LOW_MEMORY_BUDGET_MB as u32);
+            }
             let _ = self.session.execute("app.memoryBudget", &serde_json::json!({"mb": mb}));
         }
         self.memory_applied = Some(mb);

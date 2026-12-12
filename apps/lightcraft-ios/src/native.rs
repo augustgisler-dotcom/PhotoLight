@@ -6,7 +6,7 @@
 
 use std::ffi::{CStr, c_char};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 
@@ -22,6 +22,10 @@ static SLIDER_EVENTS: Mutex<Vec<NativeSliderEvent>> = Mutex::new(Vec::new());
 /// The latest Apple Pencil hover: `Some(Some(point))` while hovering, `Some(None)` once it left.
 /// Set by the keyboard bar's Done key, taken by the host to end the edit.
 static KEYBOARD_DONE: AtomicBool = AtomicBool::new(false);
+/// The answer to the first-launch low-memory question: 0 none yet, 1 no, 2 yes.
+static LOW_MEMORY_ANSWER: AtomicU8 = AtomicU8::new(0);
+/// Set when the app icon's quick action asks to flip low-memory mode.
+static LOW_MEMORY_TOGGLE: AtomicBool = AtomicBool::new(false);
 static HOVER: Mutex<Option<Option<(f32, f32)>>> = Mutex::new(None);
 
 #[derive(Clone, Debug)]
@@ -59,6 +63,10 @@ mod swift {
         pub fn photolight_finish_native_slider_frame();
         pub safe fn photolight_attach_hover() -> bool;
         pub safe fn photolight_set_numeric_keyboard(numeric: bool) -> bool;
+        pub safe fn photolight_low_memory_state() -> i32;
+        pub safe fn photolight_save_low_memory(on: bool);
+        pub safe fn photolight_ask_low_memory() -> bool;
+        pub safe fn photolight_update_shortcut(on: bool);
         pub safe fn photolight_install_safe_area_hook() -> bool;
         pub safe fn photolight_safe_area_inset(edge: i32) -> f32;
     }
@@ -196,6 +204,55 @@ pub fn set_numeric_keyboard(numeric: bool) -> bool {
     }
 }
 
+/// The saved low-memory choice: `None` until the person has been asked or has chosen.
+pub fn low_memory_state() -> Option<bool> {
+    #[cfg(target_os = "ios")]
+    return match swift::photolight_low_memory_state() {
+        0 => Some(false),
+        1 => Some(true),
+        _ => None,
+    };
+    #[cfg(not(target_os = "ios"))]
+    None
+}
+
+pub fn save_low_memory(on: bool) {
+    #[cfg(target_os = "ios")]
+    swift::photolight_save_low_memory(on);
+    #[cfg(not(target_os = "ios"))]
+    let _ = on;
+}
+
+/// Show the first-launch question. False means it could not be shown yet: try again later.
+pub fn ask_low_memory() -> bool {
+    #[cfg(target_os = "ios")]
+    return swift::photolight_ask_low_memory();
+    #[cfg(not(target_os = "ios"))]
+    false
+}
+
+/// Keep the app icon's quick action titled for what it would do now.
+pub fn update_shortcut(on: bool) {
+    #[cfg(target_os = "ios")]
+    swift::photolight_update_shortcut(on);
+    #[cfg(not(target_os = "ios"))]
+    let _ = on;
+}
+
+/// The answer to the first-launch question, once given.
+pub fn take_low_memory_answer() -> Option<bool> {
+    match LOW_MEMORY_ANSWER.swap(0, Ordering::Relaxed) {
+        1 => Some(false),
+        2 => Some(true),
+        _ => None,
+    }
+}
+
+/// Whether the quick action asked to flip low-memory mode since the last call.
+pub fn take_low_memory_toggle() -> bool {
+    LOW_MEMORY_TOGGLE.swap(false, Ordering::Relaxed)
+}
+
 /// Whether Done was pressed on the keyboard bar since the last call.
 pub fn take_keyboard_done() -> bool {
     KEYBOARD_DONE.swap(false, Ordering::Relaxed)
@@ -315,5 +372,17 @@ pub extern "C" fn photolight_hover(x: f32, y: f32, phase: u32) {
 #[unsafe(no_mangle)]
 pub extern "C" fn photolight_keyboard_done() {
     KEYBOARD_DONE.store(true, Ordering::Relaxed);
+    wake();
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn photolight_low_memory_answer(on: bool) {
+    LOW_MEMORY_ANSWER.store(if on { 2 } else { 1 }, Ordering::Relaxed);
+    wake();
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn photolight_toggle_low_memory() {
+    LOW_MEMORY_TOGGLE.store(true, Ordering::Relaxed);
     wake();
 }

@@ -105,6 +105,15 @@ To turn it on (steps from the GetMoreRam README):
 
 This only enlarges the memory iPadOS lets the app use. It does not make PhotoLight use less.
 
+**Low-memory mode (base and older iPads).** On an iPad with little RAM, turn on Low-memory mode. It runs exports and
+the other batch jobs one photo at a time and keeps the caches under 512 MB, so iPadOS is less likely to close the app. It is
+slower, and it does not need GetMoreRam. PhotoLight asks about it once, the first time it starts (after the tour). You can
+change it later in either of two places:
+
+- **Settings, Performance, Low-memory mode** (the Settings dialog).
+- **Touch and hold the app icon** on the Home Screen and choose *Turn On Low-Memory Mode* or *Turn Off Low-Memory Mode*.
+  The title shows what it will do. It takes effect the next time the app is open.
+
 ## Status
 
 PhotoLight is a young port that is developed on a single device, so it is tested far less than LightCraft on the

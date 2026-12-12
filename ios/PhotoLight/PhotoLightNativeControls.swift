@@ -272,3 +272,68 @@ public func photoLightSetNumericKeyboard(_ numeric: Bool) -> Bool {
     }
     return true
 }
+
+// MARK: - Low-memory mode
+
+@_silgen_name("photolight_low_memory_answer")
+private func photolightLowMemoryAnswer(_ on: Bool)
+
+@_silgen_name("photolight_toggle_low_memory")
+private func photolightToggleLowMemory()
+
+private let photoLightLowMemoryKey = "lowMemoryMode"
+private let photoLightLowMemoryShortcut = "com.augustgisler.photolight.lowMemory"
+
+/// 1 on, 0 off, -1 not chosen yet.
+@_cdecl("photolight_low_memory_state")
+public func photoLightLowMemoryState() -> Int32 {
+    let defaults = UserDefaults.standard
+    guard defaults.object(forKey: photoLightLowMemoryKey) != nil else { return -1 }
+    return defaults.bool(forKey: photoLightLowMemoryKey) ? 1 : 0
+}
+
+@_cdecl("photolight_save_low_memory")
+public func photoLightSaveLowMemory(_ on: Bool) {
+    UserDefaults.standard.set(on, forKey: photoLightLowMemoryKey)
+}
+
+private func photoLightTopViewController() -> UIViewController? {
+    var top = photoLightKeyWindow()?.rootViewController
+    while let presented = top?.presentedViewController { top = presented }
+    return top
+}
+
+/// The first-launch question. Returns false when it cannot be shown yet.
+@_cdecl("photolight_ask_low_memory")
+public func photoLightAskLowMemory() -> Bool {
+    guard let top = photoLightTopViewController(), top.viewIfLoaded?.window != nil else { return false }
+    let alert = UIAlertController(
+        title: "Low-memory mode",
+        message: "Runs exports one photo at a time and keeps fewer photos in memory, so iPadOS is less likely to close PhotoLight on an iPad with little RAM. It is slower. You can change it later in Settings, under Performance, or by touching and holding the app icon.",
+        preferredStyle: .alert
+    )
+    alert.addAction(UIAlertAction(title: "Turn On", style: .default) { _ in photolightLowMemoryAnswer(true) })
+    alert.addAction(UIAlertAction(title: "Not Now", style: .cancel) { _ in photolightLowMemoryAnswer(false) })
+    top.present(alert, animated: true)
+    return true
+}
+
+/// The app icon's touch-and-hold action, titled for what it would do.
+@_cdecl("photolight_update_shortcut")
+public func photoLightUpdateShortcut(_ on: Bool) {
+    let item = UIApplicationShortcutItem(
+        type: photoLightLowMemoryShortcut,
+        localizedTitle: on ? "Turn Off Low-Memory Mode" : "Turn On Low-Memory Mode",
+        localizedSubtitle: nil,
+        icon: UIApplicationShortcutIcon(systemImageName: "memorychip"),
+        userInfo: nil
+    )
+    UIApplication.shared.shortcutItems = [item]
+}
+
+/// Called by the scene delegate for a quick action; true when it was ours.
+func photoLightHandleShortcut(_ item: UIApplicationShortcutItem) -> Bool {
+    guard item.type == photoLightLowMemoryShortcut else { return false }
+    photolightToggleLowMemory()
+    return true
+}
