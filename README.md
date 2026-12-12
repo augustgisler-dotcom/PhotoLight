@@ -127,6 +127,15 @@ desktop.
 
 Bug reports are welcome: open an issue and say which iPad, which iPadOS version and which camera's raw files.
 
+
+## Support PhotoLight
+
+PhotoLight is free to use. If you find the project useful and would like to support its continued development, voluntary contributions are appreciated.
+
+**Zelle:** augustgisler@gmail.com
+
+Contributions are entirely optional and do not unlock additional features. Thank you for supporting PhotoLight!
+
 ## Building
 
 You need a Mac with **Xcode 27**, or just GitHub Actions: the workflow in
