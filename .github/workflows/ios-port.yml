@@ -65,6 +65,20 @@ jobs:
       - name: Check simulator Rust target
         run: cargo check --locked -p lightcraft-ios --target aarch64-apple-ios-sim
 
+      - name: Choose the app version
+        id: version
+        env:
+          RELEASING: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+        run: |
+          CURRENT=$(python3 -c "import json;v=json.load(open('source.json'))['apps'][0]['versions'];print(v[0]['version'] if v else '0.22.0')")
+          if [ "$RELEASING" = "true" ]; then
+            VERSION=$(python3 -c "a,b,c=map(int,'$CURRENT'.split('.'));print(f'{a}.{b+1}.0')")
+          else
+            VERSION="$CURRENT"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "App version: $VERSION"
+
       - name: Generate Xcode project
         run: xcodegen generate --spec ios/project.yml
 
@@ -78,6 +92,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Package IPA
@@ -86,6 +101,7 @@ jobs:
           test -d "$APP_PATH"
           /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PATH/Info.plist")" = "$GITHUB_RUN_NUMBER"
+          test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist")" = "${{ steps.version.outputs.version }}"
           mkdir -p build/ipa/Payload
           cp -R "$APP_PATH" build/ipa/Payload/
           cd build/ipa
@@ -106,7 +122,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" ios/PhotoLight/Info.plist)
+          VERSION="${{ steps.version.outputs.version }}"
           TAG="v${VERSION}-build${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" PhotoLight-unsigned.ipa --target "$GITHUB_SHA" \
             --title "PhotoLight $VERSION (build $GITHUB_RUN_NUMBER)" \
