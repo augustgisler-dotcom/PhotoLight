@@ -216,56 +216,103 @@ private func photolightKeyboardDone()
 private var photoLightNumericKeyboard = false
 private var photoLightKeyboardHooked = false
 
-/// The bar above the number pad: the pad has no minus key, so it carries one, and a Done key.
-private final class PhotoLightKeyboardBar: NSObject {
-    let toolbar: UIToolbar = {
-        let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
-        bar.autoresizingMask = .flexibleWidth
-        return bar
-    }()
-    weak var view: UIView?
+/// The small number pad shown in place of the keyboard while a number is edited: digits, a decimal
+/// point, a minus, Delete and Done. Keys type into the view like the keyboard would.
+private final class PhotoLightNumberPad: UIInputView, UIInputViewAudioFeedback {
+    weak var target: UIView?
+    var enableInputClicksWhenVisible: Bool { true }
 
-    override init() {
-        super.init()
-        let minus = UIBarButtonItem(title: "\u{2212}", style: .plain, target: self, action: #selector(minus))
-        let space = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-        let done = UIBarButtonItem(title: "Done", style: .done, target: self, action: #selector(done))
-        toolbar.items = [minus, space, done]
+    private static let rows: [[String]] = [
+        ["7", "8", "9", "\u{232B}"],
+        ["4", "5", "6", "\u{2212}"],
+        ["1", "2", "3", "Done"],
+        ["0", ".", ",", ""],
+    ]
+
+    init() {
+        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 250), inputViewStyle: .keyboard)
+        allowsSelfSizing = true
+        let grid = UIStackView()
+        grid.axis = .vertical
+        grid.distribution = .fillEqually
+        grid.spacing = 8
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        for row in PhotoLightNumberPad.rows {
+            let line = UIStackView()
+            line.axis = .horizontal
+            line.distribution = .fillEqually
+            line.spacing = 8
+            for key in row {
+                line.addArrangedSubview(key.isEmpty ? UIView() : makeKey(key))
+            }
+            grid.addArrangedSubview(line)
+        }
+        addSubview(grid)
+        // a compact pad in the middle, not a keyboard-wide row of wide keys
+        let width = grid.widthAnchor.constraint(equalToConstant: 340)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            grid.centerXAnchor.constraint(equalTo: centerXAnchor),
+            grid.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            grid.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10),
+            grid.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 8),
+            grid.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
+            width,
+            heightAnchor.constraint(equalToConstant: 250),
+        ])
     }
 
-    @objc func minus() {
-        _ = view?.perform(Selector(("insertText:")), with: "-")
+    required init?(coder: NSCoder) { nil }
+
+    private func makeKey(_ title: String) -> UIButton {
+        var config = UIButton.Configuration.filled()
+        config.title = title
+        config.baseBackgroundColor = title == "Done" ? .tintColor : .secondarySystemFill
+        config.baseForegroundColor = title == "Done" ? .white : .label
+        config.cornerStyle = .medium
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = UIFont.systemFont(ofSize: 24, weight: .regular)
+            return attributes
+        }
+        let button = UIButton(configuration: config)
+        button.accessibilityLabel = title == "\u{232B}" ? "Delete" : title == "\u{2212}" ? "Minus" : title
+        button.addAction(UIAction { [weak self] _ in self?.press(title) }, for: .touchUpInside)
+        return button
     }
 
-    @objc func done() {
-        photolightKeyboardDone()
+    private func press(_ key: String) {
+        UIDevice.current.playInputClick()
+        switch key {
+        case "\u{232B}": _ = target?.perform(Selector(("deleteBackward")))
+        case "\u{2212}": _ = target?.perform(Selector(("insertText:")), with: "-")
+        case "Done": photolightKeyboardDone()
+        default: _ = target?.perform(Selector(("insertText:")), with: key)
+        }
     }
 }
 
-private let photoLightKeyboardBar = PhotoLightKeyboardBar()
+private let photoLightNumberPad = PhotoLightNumberPad()
 
 private func photoLightTextView() -> UIView? {
     photoLightKeyWindow()?.rootViewController?.view
 }
 
-/// Show the decimal pad (with a minus and Done bar) instead of the full keyboard while a number is
-/// being edited. winit's view has no keyboard type of its own, so the two answers are added to its
-/// class. Returns false until that has been possible; call again on a later frame.
+/// Show the number pad instead of the keyboard while a number is being edited. winit's view has no
+/// input view of its own, so one is added to its class. Returns false until that has been possible;
+/// call again on a later frame.
 @_cdecl("photolight_set_numeric_keyboard")
 public func photoLightSetNumericKeyboard(_ numeric: Bool) -> Bool {
     guard let view = photoLightTextView() else { return false }
     if !photoLightKeyboardHooked {
         guard let viewClass = object_getClass(view) else { return false }
-        let typeBlock: @convention(block) (AnyObject) -> Int = { _ in photoLightNumericKeyboard ? 8 : 0 }
-        let accessoryBlock: @convention(block) (AnyObject) -> AnyObject? = { _ in
-            photoLightNumericKeyboard ? photoLightKeyboardBar.toolbar : nil
+        let padBlock: @convention(block) (AnyObject) -> AnyObject? = { _ in
+            photoLightNumericKeyboard ? photoLightNumberPad : nil
         }
-        // 8 is UIKeyboardType.decimalPad, 0 is .default
-        _ = class_addMethod(viewClass, #selector(getter: UITextInputTraits.keyboardType), imp_implementationWithBlock(typeBlock as Any), "q@:")
-        _ = class_addMethod(viewClass, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(accessoryBlock as Any), "@@:")
+        _ = class_addMethod(viewClass, #selector(getter: UIResponder.inputView), imp_implementationWithBlock(padBlock as Any), "@@:")
         photoLightKeyboardHooked = true
     }
-    photoLightKeyboardBar.view = view
+    photoLightNumberPad.target = view
     if photoLightNumericKeyboard != numeric {
         photoLightNumericKeyboard = numeric
         if view.isFirstResponder { view.reloadInputViews() }

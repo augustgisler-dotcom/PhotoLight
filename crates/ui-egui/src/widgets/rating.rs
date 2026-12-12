@@ -113,6 +113,16 @@ impl Rating {
         // of ours)
         let ctx = ui.ctx().clone();
         let size = craft::ui::runtime::measure::run(&ctx, || stars.measure_in(ui, craft::behavior::Proposal::Ideal));
+        // A measure that comes back empty (the framework's caches can be cold on the first frames after the
+        // app has been in the background) would leave a row with no size, so no stars and nothing to tap,
+        // and an idle app draws no further frame to measure again: use the row's usual size, and measure
+        // again on the next frame.
+        let size = if size.x < 1.0 || size.y < 1.0 {
+            ui.ctx().request_repaint();
+            vec2(f32::from(STARS) * RatingSize::Medium.step(), RatingSize::Medium.icon().max(22.0))
+        } else {
+            size
+        };
         let (_, room) = ui.allocate_space(size);
         let shown = stars.show_at(ui, room);
         // a measuring run draws nothing the user can reach: no automation names, no change
