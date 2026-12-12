@@ -320,7 +320,11 @@ fn wheel_touch(app: &mut LightcraftApp, ui: &egui::Ui, key: &str, r: Rect, label
         }
     }
     // (a flag the panel's scroll area reads next frame, so the finger does not also scroll it)
-    ui.data_mut(|m| m.insert_temp(egui::Id::unique(FINGER_DOWN), finger.is_some()));
+    // (set by the wheel the finger is on and cleared by the same wheel on its lift, since every wheel runs this
+    // each frame and one without a finger must not clear what another set)
+    if finger.is_some() || finished {
+        ui.data_mut(|m| m.insert_temp(egui::Id::unique(FINGER_DOWN), finger.is_some()));
+    }
     ui.data_mut(|m| {
         if let Some(touch) = finger {
             m.insert_temp(id, touch);
