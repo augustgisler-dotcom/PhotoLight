@@ -855,7 +855,6 @@ mod issue4417 {
     }
 }
 
-
 #[test]
 fn ipad_mac_command_modifier_matches_cmd_shortcuts() {
     let ctx = egui::Context::default();

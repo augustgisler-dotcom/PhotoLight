@@ -145,7 +145,8 @@ impl Rating {
         }
         // iPadOS can deliver a completed egui click while the choice widget only reports its
         // transient hover preview. Resolve that click against the same five star cells.
-        if ui.is_enabled() && shown.response.clicked()
+        if ui.is_enabled()
+            && shown.response.clicked()
             && let Some(pointer) = ui.ctx().pointer_interact_pos()
             && row.contains(pointer)
         {
