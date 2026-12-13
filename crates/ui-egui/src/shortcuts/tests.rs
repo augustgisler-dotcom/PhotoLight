@@ -859,7 +859,7 @@ mod issue4417 {
 fn ipad_mac_command_modifier_matches_cmd_shortcuts() {
     let ctx = egui::Context::default();
     let mut matched = false;
-    let _ = ctx.run(
+    let mut output = ctx.run_ui(
         egui::RawInput {
             events: vec![egui::Event::Key {
                 key: Key::Z,
@@ -870,9 +870,11 @@ fn ipad_mac_command_modifier_matches_cmd_shortcuts() {
             }],
             ..Default::default()
         },
-        |ctx| {
-            matched = ctx.input(|input| matches_with(input, &[], Modifiers::COMMAND, Key::Z));
+        |ui| {
+            matched = ui.ctx().input(|input| matches_with(input, &[], Modifiers::COMMAND, Key::Z));
         },
     );
+    // egui insists the frame's texture updates are handled before they are dropped
+    output.textures_delta.clear();
     assert!(matched, "a physical Command+Z chord should match Cmd+Z");
 }
