@@ -125,15 +125,14 @@ fn centre(app: &mut LightcraftApp, ui: &mut egui::Ui, full: Rect, from: f32, to:
     let has_clip = app.session.clipboard.is_some();
     let label = crate::i18n::tr(if has_clip { "Paste Edit Settings" } else { "Copy Edit Settings" });
     let copy_width = (ui.painter().layout_no_wrap(label.to_string(), t.font(13.0), t.text_label).size().x + 24.0).max(136.0);
-    let centre_width = PILL_W + 10.0 + copy_width + 4.0 + 30.0;
     let room = to - from;
     if room < PILL_W {
         return;
     }
-    let with_copy = room >= centre_width;
-    let w = if with_copy { centre_width } else { PILL_W };
-    // where it sits with room to spare (slightly left of centre), kept between the side groups
-    let left = (full.center().x - 60.0 - PILL_W / 2.0).clamp(from, to - w);
+    // the pill sits at the exact middle of the bar; it only gives way when a side group would be covered
+    let left = (full.center().x - PILL_W / 2.0).clamp(from, to - PILL_W);
+    // the copy buttons follow it when they fit beside it
+    let with_copy = left + PILL_W + 10.0 + copy_width + 4.0 + 30.0 <= to;
     let active = app.session.active().and_then(|id| app.session.catalog.photo(id).cloned());
     let pill = Rect::from_min_size(pos2(left, full.center().y - 15.0), vec2(PILL_W, 30.0));
     ui.painter().rect_filled(pill, 15.0, t.canvas);
