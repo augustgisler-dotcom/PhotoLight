@@ -26,6 +26,8 @@ static KEYBOARD_DONE: AtomicBool = AtomicBool::new(false);
 static LOW_MEMORY_ANSWER: AtomicU8 = AtomicU8::new(0);
 /// Set when the app icon's quick action asks to flip low-memory mode.
 static LOW_MEMORY_TOGGLE: AtomicBool = AtomicBool::new(false);
+/// Set when the system reports a new battery level or state.
+static BATTERY_CHANGED: AtomicBool = AtomicBool::new(false);
 static HOVER: Mutex<Option<Option<(f32, f32)>>> = Mutex::new(None);
 
 #[derive(Clone, Debug)]
@@ -278,6 +280,11 @@ pub fn take_low_memory_answer() -> Option<bool> {
 }
 
 /// Whether the quick action asked to flip low-memory mode since the last call.
+/// Whether the system reported a new battery level or state since the last call.
+pub fn take_battery_changed() -> bool {
+    BATTERY_CHANGED.swap(false, Ordering::Relaxed)
+}
+
 pub fn take_low_memory_toggle() -> bool {
     LOW_MEMORY_TOGGLE.swap(false, Ordering::Relaxed)
 }
@@ -407,6 +414,12 @@ pub extern "C" fn photolight_keyboard_done() {
 #[unsafe(no_mangle)]
 pub extern "C" fn photolight_low_memory_answer(on: bool) {
     LOW_MEMORY_ANSWER.store(if on { 2 } else { 1 }, Ordering::Relaxed);
+    wake();
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn photolight_battery_changed() {
+    BATTERY_CHANGED.store(true, Ordering::Relaxed);
     wake();
 }
 

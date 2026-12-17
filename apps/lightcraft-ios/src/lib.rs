@@ -71,7 +71,9 @@ impl PhotoLightHost {
     /// seconds, and the frame asked for again so the minute changes on time.
     fn sync_status(&mut self, ctx: &egui::Context) {
         const EVERY: std::time::Duration = std::time::Duration::from_secs(5);
-        if self.status_at.is_some_and(|at| at.elapsed() < EVERY) {
+        // a new level from the system is shown at once, not at the next timed read
+        let changed = native::take_battery_changed();
+        if !changed && self.status_at.is_some_and(|at| at.elapsed() < EVERY) {
             return;
         }
         self.status_at = Some(std::time::Instant::now());

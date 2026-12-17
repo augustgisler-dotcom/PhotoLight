@@ -454,17 +454,40 @@ public func photoLightStatusText(_ buffer: UnsafeMutablePointer<UInt8>, _ capaci
     return Int32(count)
 }
 
+@_silgen_name("photolight_battery_changed")
+private func photolightBatteryChanged()
+
+private var batteryWatching = false
+
+/// Turns battery monitoring on once, and tells the app whenever the system reports a new level or state,
+/// so the readout follows the battery instead of waiting for the next timed read.
+private func photoLightWatchBattery() {
+    guard !batteryWatching else { return }
+    batteryWatching = true
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    let names: [Notification.Name] = [
+        UIDevice.batteryLevelDidChangeNotification,
+        UIDevice.batteryStateDidChangeNotification,
+        UIApplication.didBecomeActiveNotification,
+    ]
+    for name in names {
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+            photolightBatteryChanged()
+        }
+    }
+}
+
 /// The battery's charge, 0 to 100, or -1 when the device does not say.
 @_cdecl("photolight_battery_percent")
 public func photoLightBatteryPercent() -> Int32 {
-    UIDevice.current.isBatteryMonitoringEnabled = true
+    photoLightWatchBattery()
     let level = UIDevice.current.batteryLevel
     return level < 0 ? -1 : Int32((level * 100).rounded())
 }
 
 @_cdecl("photolight_battery_charging")
 public func photoLightBatteryCharging() -> Bool {
-    UIDevice.current.isBatteryMonitoringEnabled = true
+    photoLightWatchBattery()
     let state = UIDevice.current.batteryState
     return state == .charging || state == .full
 }
